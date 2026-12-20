@@ -1,0 +1,12 @@
+{
+  "name": "snake-game",
+  "version": "2.0.0",
+  "private": true,
+  "description": "Browser Snake game: plain HTML/CSS/JS, no build step. Node is only used to run the tests.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "test": "node --test tests/"
+  }
+}

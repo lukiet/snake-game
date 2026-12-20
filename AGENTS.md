@@ -21,7 +21,7 @@ Two AI agents build this game in parallel: **Claude** (Claude Code) and **Gemini
 
 ## Hard technical rules
 
-- **No build step and no npm.** Plain `<script defer>` files only, no ES modules (`import`/`export`), no CDNs at runtime. The game must work by double-clicking `index.html`.
+- **Node 20** (`.nvmrc`) for tests only: `npm test`. **No build step and no npm packages.** Plain `<script defer>` files only, no ES modules (`import`/`export`), no CDNs at runtime. The game must work by double-clicking `index.html`.
 - **Script order in `index.html`:** `engine.js`, `storage.js`, `themes.js`, `audio.js`, `input.js`, `render2d.js`, `render3d.js`, `ui.js`, `main.js`. `vendor/three.min.js` (Three.js r159, the last classic-script build) is loaded on demand by `main.js` when the 3D view is chosen; never add it to `index.html` and never edit it.
 - **The engine is pure:** no DOM, no canvas, no `Math.random()`, no `Date` inside `step()`. All randomness comes from the seeded RNG in the state.
 - **The UI never changes game state directly.** It calls `SnakeEngine` and `SnakeStorage` functions only.
@@ -32,7 +32,7 @@ Two AI agents build this game in parallel: **Claude** (Claude Code) and **Gemini
 ## Workflow
 
 1. Before starting a task, read your progress file and the other agent's progress file.
-2. Work in small steps. After each step, run `node --test tests/` (it must pass) and open `index.html` to check the game still works.
+2. Work in small steps. After each step, run `npm test` on Node 20 (it must pass) and open `index.html` to check the game still works.
 3. Commit often on your own branch. Message prefix: `[claude]` or `[gemini]`, e.g. `[gemini] Add pause overlay`.
 4. After each task, update your progress file: **Done**, **Next**, **Requests** (for the other agent) and, for Claude, **Contract changes**.
 5. **Never merge into `main`, never force-push, never rewrite history.** The user merges.

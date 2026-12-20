@@ -45,7 +45,7 @@ Press **V** or the **3D** button for a tilted tabletop view with lighting and sh
 ## Development
 
 - Game rules: `js/engine.js` (pure and deterministic), saved data: `js/storage.js`. Their API is in `docs/ENGINE-API.md`.
-- Tests: `node --test tests/`
+- Tests need **Node 20+** (pinned in `.nvmrc`): run `nvm use` then `npm test`. No packages to install. GitHub Actions runs the same tests on Node 20 on every push.
 - Open `index.html?debug` to expose read-only `window.__snake` for automated testing.
 - Plan and roadmap: `ANALYSIS.md`. Rules for AI agents: `AGENTS.md`.
 - The original 2D version is kept at git tag `v1-legacy-2d`.
