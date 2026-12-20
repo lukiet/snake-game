@@ -908,7 +908,21 @@
     };
   }
 
+  // Vercel Web Analytics (cookie-free page views). Only on the live site, so
+  // local copies and file:// stay offline. Enable it in the Vercel dashboard.
+  function loadAnalytics() {
+    if (!/(^|\.)biasharasoftwares\.com$/.test(window.location.hostname)) {
+      return;
+    }
+    window.va = window.va || function () { (window.vaq = window.vaq || []).push(arguments); };
+    const script = document.createElement('script');
+    script.defer = true;
+    script.src = '/_vercel/insights/script.js';
+    document.head.appendChild(script);
+  }
+
   function init() {
+    loadAnalytics();
     ui.bind();
     const initialTheme = Themes.apply(settings.theme, { deferBg: true });
     currentTheme = initialTheme;

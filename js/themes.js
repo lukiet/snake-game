@@ -49,7 +49,7 @@
     sapphire: {
       id: 'sapphire',
       name: 'Sapphire',
-      bg: 'images/bg2.webp',
+      bg: 'images/sapphire-night.webp',
       board: '#0b1120',
       grid: '#13203a',
       border: '#38bdf8',
