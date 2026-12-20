@@ -134,6 +134,7 @@
         }
       }
       on('btn-open-board', 'onOpenBoard');
+      on('btn-view', 'onToggleView');
       on('btn-board-back', 'onBoardBack');
       on('btn-share', 'onShare');
       on('btn-over-replay', 'onReplay');
@@ -402,6 +403,14 @@
       if (show) hideAllOverlays();
     }
 
+    function updateViewButton(view) {
+      const btn = el('btn-view');
+      if (!btn) return;
+      btn.textContent = view === 'loading' ? '…' : (view === '3d' ? '2D' : '3D');
+      btn.setAttribute('aria-label', view === '3d' ? 'Switch to 2D view' : 'Switch to 3D view');
+      btn.disabled = view === 'loading';
+    }
+
     let toastTimer = null;
     function toast(text) {
       const node = el('toast');
@@ -529,6 +538,7 @@
       showBoard: showBoard,
       showReplayBanner: showReplayBanner,
       toast: toast,
+      updateViewButton: updateViewButton,
       formatNumber: formatNumber
     };
   }

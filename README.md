@@ -17,6 +17,7 @@ Double-click `index.html`, or serve the folder (for example `python3 -m http.ser
 | Leaderboard & stats | L | |
 | Mute | M | 🔊 button |
 | Change theme | T | 🎨 button |
+| 2D / 3D view | V | 3D button |
 | Back / menu | Esc | Menu button |
 
 The game pauses automatically when you switch tabs or windows.
@@ -36,6 +37,10 @@ The game pauses automatically when you switch tabs or windows.
 - Filling the whole board: +10,000.
 
 Scores, top 10s, stats, achievements and settings are saved in your browser.
+
+## 3D view
+
+Press **V** or the **3D** button for a tilted tabletop view with lighting and shadows. The rules are identical; only the drawing changes. Three.js (r159, MIT licence, `vendor/three.min.js`) is downloaded only when you first switch to 3D. Devices without WebGL stay in 2D.
 
 ## Development
 

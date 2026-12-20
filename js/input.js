@@ -74,6 +74,9 @@
       } else if (code === 'KeyT') {
         e.preventDefault();
         onAction('theme');
+      } else if (code === 'KeyV') {
+        e.preventDefault();
+        onAction('view');
       } else if (code === 'KeyL') {
         e.preventDefault();
         onAction('board');

@@ -21,8 +21,8 @@ Two AI agents build this game in parallel: **Claude** (Claude Code) and **Gemini
 
 ## Hard technical rules
 
-- **No build step and no npm until Phase 4.** Plain `<script defer>` files only, no ES modules (`import`/`export`), no CDNs. The game must work by double-clicking `index.html`.
-- **Script order in `index.html`:** `engine.js`, `storage.js`, `themes.js`, `audio.js`, `input.js`, `render2d.js`, `ui.js`, `main.js`.
+- **No build step and no npm.** Plain `<script defer>` files only, no ES modules (`import`/`export`), no CDNs at runtime. The game must work by double-clicking `index.html`.
+- **Script order in `index.html`:** `engine.js`, `storage.js`, `themes.js`, `audio.js`, `input.js`, `render2d.js`, `render3d.js`, `ui.js`, `main.js`. `vendor/three.min.js` (Three.js r159, the last classic-script build) is loaded on demand by `main.js` when the 3D view is chosen; never add it to `index.html` and never edit it.
 - **The engine is pure:** no DOM, no canvas, no `Math.random()`, no `Date` inside `step()`. All randomness comes from the seeded RNG in the state.
 - **The UI never changes game state directly.** It calls `SnakeEngine` and `SnakeStorage` functions only.
 - **No `alert()`, `confirm()` or `prompt()`.** Use in-page overlays.
