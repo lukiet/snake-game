@@ -240,11 +240,11 @@
     };
   }
 
-  // Daily #1 = 2026-12-21
+  // Daily #1 = 2026-12-20
   function dailyNumber(dateString) {
     var p = dateString.split('-');
     var t = Date.UTC(+p[0], +p[1] - 1, +p[2]);
-    return Math.floor((t - Date.UTC(2026, 11, 21)) / 86400000) + 1;
+    return Math.floor((t - Date.UTC(2026, 11, 20)) / 86400000) + 1;
   }
 
   var api = { createStorage: createStorage, dailyNumber: dailyNumber, STORAGE_KEY: STORAGE_KEY };

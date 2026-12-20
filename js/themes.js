@@ -142,7 +142,7 @@
     img.decoding = 'async';
     img.onload = function () {
       if (document.documentElement.dataset.theme === theme.id) {
-        document.documentElement.style.setProperty('--theme-bg-image', 'url("' + theme.bg + '")');
+        document.documentElement.style.setProperty('--theme-bg-image', 'url("' + new URL(theme.bg, document.baseURI).href + '")');
       }
     };
     img.src = theme.bg;

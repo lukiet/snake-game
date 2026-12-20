@@ -74,6 +74,9 @@
       } else if (code === 'KeyT') {
         e.preventDefault();
         onAction('theme');
+      } else if (code === 'KeyL') {
+        e.preventDefault();
+        onAction('board');
       } else if (code === 'Escape') {
         e.preventDefault();
         onAction('escape');

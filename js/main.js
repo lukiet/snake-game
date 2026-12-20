@@ -20,6 +20,13 @@
   let acc = 0;
   let lastFrameTime = 0;
   let rafId = null;
+  let ghost = null;          // replayer for the daily ghost snake
+  let replayer = null;       // replayer for "watch replay"
+  let replayAcc = 0;
+  let replayEndTimer = null;
+  let returnTo = 'title';    // where board/replay screens go back to
+  let lastSummary = null;
+  let lastResult = null;
 
   const osReducedMotion = window.matchMedia
     ? window.matchMedia('(prefers-reduced-motion: reduce)')
@@ -98,9 +105,17 @@
   function beginNewRun() {
     clearCountdown();
     clearDeathTimer();
+    stopReplay();
     game = newGameForMode(selectedMode);
     paused = false;
     acc = 0;
+    ghost = null;
+    if (game.mode === 'daily') {
+      const daily = Storage.getDaily(game.date);
+      if (daily.bestRun) {
+        ghost = Engine.createReplayer(daily.bestRun);
+      }
+    }
     ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     renderer.render(game, game.prevSnake, 0);
 
@@ -113,19 +128,29 @@
   }
 
   function pauseGame() {
+    if (screen === 'countdown' && game && (game.status === 'ready' || game.status === 'playing')) {
+      clearCountdown();
+      paused = true;
+      screen = 'paused';
+      ui.showPause();
+      audio.play('pause');
+      return;
+    }
     if (screen !== 'playing' || !game || game.status !== 'playing') {
       return;
     }
+    audio.play('pause');
     paused = true;
     screen = 'paused';
     ui.showPause();
   }
 
   function resumeGame() {
-    if (screen !== 'paused' || !game || game.status !== 'playing') {
+    if (screen !== 'paused' || !game || (game.status !== 'playing' && game.status !== 'ready')) {
       return;
     }
     startCountdown(function () {
+      Engine.start(game);
       paused = false;
       acc = 0;
       lastFrameTime = performance.now();
@@ -137,6 +162,8 @@
   function returnToTitle() {
     clearCountdown();
     clearDeathTimer();
+    stopReplay();
+    ghost = null;
     paused = false;
     acc = 0;
     game = newGameForMode(selectedMode);
@@ -197,12 +224,17 @@
     const summary = Engine.summarize(finishedGame);
     summary.deathCause = finishedGame.deathCause;
     const result = Storage.recordRun(summary);
+    result.shareText = summary.mode === 'daily' ? Storage.dailyShareText(summary.date) : '';
+    lastSummary = summary;
+    lastResult = result;
     ui.updateHud(finishedGame, result.best, comboWindowTicks());
 
     const showCard = function () {
       screen = 'over';
       if (result.newBest && summary.score > 0) {
         audio.play('newBest');
+      } else if (result.unlocked.length) {
+        audio.play('achievement');
       }
       ui.showGameOver(summary, result);
     };
@@ -283,6 +315,9 @@
       while (acc >= stepMs) {
         acc -= stepMs;
         handleEvents(Engine.step(game));
+        if (ghost && !ghost.done) {
+          ghost.step();
+        }
         ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
         if (game.status !== 'playing') {
           acc = 0;
@@ -291,11 +326,129 @@
       }
     }
 
+    if (screen === 'replay' && replayer) {
+      replayAcc += dt;
+      const replayStepMs = Engine.tickMs(replayer.state);
+      while (!replayer.done && replayAcc >= replayStepMs) {
+        replayAcc -= replayStepMs;
+        const evs = replayer.step();
+        for (let i = 0; i < evs.length; i += 1) {
+          renderer.onEvent(evs[i]);
+          if (evs[i].type === 'ate') audio.play('ate', evs[i].combo);
+          if (evs[i].type === 'died') audio.play('died');
+        }
+        ui.updateHud(replayer.state, 0, comboWindowTicks());
+      }
+      if (replayer.done && replayEndTimer === null) {
+        replayEndTimer = window.setTimeout(exitReplay, 1500);
+      }
+      const rAlpha = replayer.done ? 0 : Math.min(replayAcc / replayStepMs, 1);
+      renderer.render(replayer.state, replayer.state.prevSnake, rAlpha);
+      rafId = window.requestAnimationFrame(frame);
+      return;
+    }
+
     const alpha = game && game.status === 'playing' && !paused
       ? Math.min(acc / Engine.tickMs(game), 1)
       : 0;
-    renderer.render(game, game ? game.prevSnake : null, alpha);
+    const ghostState = ghost && !ghost.done && game && game.status === 'playing' ? ghost.state : null;
+    renderer.render(game, game ? game.prevSnake : null, alpha, ghostState ? { ghost: ghostState } : undefined);
     rafId = window.requestAnimationFrame(frame);
+  }
+
+  // ---------- G3: replays, leaderboard, initials, share ----------
+  function startReplay(run, from) {
+    if (!run) {
+      return;
+    }
+    clearCountdown();
+    clearDeathTimer();
+    returnTo = from;
+    replayer = Engine.createReplayer(run);
+    replayAcc = 0;
+    screen = 'replay';
+    ui.showReplayBanner(true);
+  }
+
+  function stopReplay() {
+    if (replayEndTimer !== null) {
+      window.clearTimeout(replayEndTimer);
+      replayEndTimer = null;
+    }
+    replayer = null;
+    ui.showReplayBanner(false);
+  }
+
+  function exitReplay() {
+    if (screen !== 'replay') {
+      return;
+    }
+    stopReplay();
+    goBack();
+  }
+
+  function goBack() {
+    if (returnTo === 'over' && game && lastSummary) {
+      screen = 'over';
+      ui.updateHud(game, getBest(game.mode), comboWindowTicks());
+      ui.showGameOver(lastSummary, lastResult);
+    } else {
+      returnToTitle();
+    }
+  }
+
+  function boardData(mode) {
+    return {
+      mode: mode,
+      top10: Storage.getTop10(mode),
+      stats: Storage.getStats(),
+      daily: Storage.getDaily(Engine.today()),
+      achievements: Storage.getAchievements()
+    };
+  }
+
+  function openBoard(mode) {
+    if (screen !== 'title' && screen !== 'over' && screen !== 'board') {
+      return;
+    }
+    if (screen !== 'board') {
+      returnTo = screen;
+    }
+    screen = 'board';
+    ui.showBoard(boardData(mode || (game ? game.mode : selectedMode)));
+  }
+
+  function closeBoard() {
+    if (screen === 'board') {
+      goBack();
+    }
+  }
+
+  function submitInitials(raw) {
+    if (!lastSummary || !lastResult || !lastResult.qualifiesTop10) {
+      return;
+    }
+    const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3) || '???';
+    const rank = Storage.addTop10(lastSummary.mode, clean, lastSummary);
+    lastResult.qualifiesTop10 = false;
+    ui.initialsSaved(clean, rank);
+    audio.play('click');
+  }
+
+  function shareResult() {
+    const text = lastResult && lastResult.shareText;
+    if (!text) {
+      return;
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        ui.setShareStatus('Copied! Paste it anywhere.');
+      }, function () {
+        ui.setShareStatus('Could not copy. Select the text above instead.');
+      });
+    } else {
+      ui.setShareStatus('Select the text above to copy it.');
+    }
   }
 
   function handleResize() {
@@ -335,6 +488,34 @@
     },
     onCycleTouch: function () {
       cycleTouchMode();
+    },
+    onOpenBoard: function () {
+      openBoard();
+    },
+    onBoardBack: function () {
+      closeBoard();
+    },
+    onBoardMode: function (mode) {
+      openBoard(mode);
+    },
+    onSubmitInitials: function (initials) {
+      submitInitials(initials);
+    },
+    onShare: function () {
+      shareResult();
+    },
+    onReplay: function () {
+      audio.unlock();
+      if (lastSummary) {
+        startReplay(lastSummary.run, 'over');
+      }
+    },
+    onWatchDaily: function () {
+      audio.unlock();
+      startReplay(Storage.getDaily(Engine.today()).bestRun, 'title');
+    },
+    onReplayExit: function () {
+      exitReplay();
     },
     onToggleMotion: function () {
       toggleReducedMotion();
@@ -384,8 +565,21 @@
         return;
       }
       if (action === 'escape') {
-        if (screen === 'playing' || screen === 'paused' || screen === 'over') {
+        if (screen === 'replay') {
+          exitReplay();
+        } else if (screen === 'board') {
+          closeBoard();
+        } else if (screen === 'playing' || screen === 'paused' || screen === 'over' ||
+            screen === 'countdown' || screen === 'dying') {
           returnToTitle();
+        }
+        return;
+      }
+      if (action === 'board') {
+        if (screen === 'board') {
+          closeBoard();
+        } else {
+          openBoard();
         }
         return;
       }
@@ -410,12 +604,21 @@
         return;
       }
       if (action === 'restart') {
-        if (screen === 'playing' || screen === 'paused' || screen === 'over') {
+        if (screen === 'playing' || screen === 'paused' || screen === 'over' ||
+            screen === 'countdown' || screen === 'dying') {
           beginNewRun();
         }
       }
     }
   });
+
+  // Read-only hook for automated testing: open index.html?debug
+  if (/[?&]debug\b/.test(window.location.search)) {
+    window.__snake = {
+      get game() { return game; },
+      get screen() { return screen; }
+    };
+  }
 
   function init() {
     ui.bind();
@@ -442,12 +645,12 @@
     }
     window.addEventListener('resize', handleResize);
     document.addEventListener('visibilitychange', function () {
-      if (document.hidden && screen === 'playing') {
+      if (document.hidden && (screen === 'playing' || screen === 'countdown')) {
         pauseGame();
       }
     });
     window.addEventListener('blur', function () {
-      if (screen === 'playing') {
+      if (screen === 'playing' || screen === 'countdown') {
         pauseGame();
       }
     });

@@ -7,8 +7,13 @@
 - C3: storage top 10 with initials, lifetime stats, 8 achievements, daily official attempt / streak / best run / share text; `verifyRun()` for a future online leaderboard.
 - 27 tests passing (`node --test tests/`).
 
+- Merged `claude/game-logic` and `gemini/ui` into `main`.
+- G3 (taken over from Gemini): initials entry for top 10, leaderboard / stats / achievements screen (L key), achievements on the Game Over card, daily share text + copy button, daily ghost snake, "Watch replay" and "Watch today's best" replay viewer.
+- Fixes: countdown now pauses on blur/tab hide; R and Esc work during the countdown; background images now load (CSS variable URL was resolved relative to `css/`); `hidden` buttons/panels no longer shown; tall Game Over card scrolls; Daily #1 = 2026-12-20; locale-independent number formatting.
+- `?debug` read-only hook for automated browser tests.
+
 ## Next
-- Waiting for merge, then review Gemini's UI code.
+- Phase 4 (3D tabletop view) when wanted.
 
 ## Requests for Gemini
 - Use `SnakeEngine.summarize(game)` for `recordRun` / `addTop10`.
