@@ -4,8 +4,6 @@
  * Loads as a classic <script> (defines window.SnakeStorage) and with require() in Node.
  * Public API: docs/ENGINE-API.md. Owner: Claude (branch claude/game-logic).
  *
- * PHASE 0: every function in the contract exists and returns the documented
- * shape. Top 10, daily, stats and achievements are filled in on claude/game-logic.
  */
 (function (root) {
   'use strict';
@@ -13,13 +11,46 @@
   var STORAGE_KEY = 'snake.v1';
   var MODES = ['classic', 'wrap', 'daily'];
 
+  var ACHIEVEMENTS = [
+    { id: 'first-bite', name: 'First Bite', description: 'Eat your first apple', test: function (r) { return r.apples >= 1; } },
+    { id: 'combo-king', name: 'Combo King', description: 'Reach a ×5 combo', test: function (r) { return r.maxCombo >= 5; } },
+    { id: 'speed-demon', name: 'Speed Demon', description: 'Reach level 10', test: function (r) { return r.level >= 10; } },
+    { id: 'greedy', name: 'Greedy', description: 'Eat 3 bonus foods in one run', test: function (r) { return r.bonusEaten >= 3; } },
+    { id: 'close-call', name: 'Close Call', description: 'Eat an apple next to a wall at level 6+', test: function (r) { return r.closeCalls >= 1; } },
+    { id: 'marathon', name: 'Marathon', description: 'Survive 5 minutes in one run', test: function (r) { return r.timeMs >= 300000; } },
+    { id: 'daily-regular', name: 'Daily Regular', description: 'Play 7 Daily Challenges', test: function (r, d) { return d.daily.played >= 7; } },
+    { id: 'board-master', name: 'Board Master', description: 'Fill the whole board', test: function (r) { return !!r.won; } }
+  ];
+
+  function publicAchievement(a) { return { id: a.id, name: a.name, description: a.description }; }
+
+  function formatNumber(n) { return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, ','); }
+
+  function previousDate(dateString) {
+    var p = dateString.split('-');
+    var d = new Date(Date.UTC(+p[0], +p[1] - 1, +p[2]) - 86400000);
+    var m = d.getUTCMonth() + 1, day = d.getUTCDate();
+    return d.getUTCFullYear() + '-' + (m < 10 ? '0' : '') + m + '-' + (day < 10 ? '0' : '') + day;
+  }
+
+  function sanitizeInitials(s) {
+    var clean = String(s || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    return clean || '???';
+  }
+
+  function top10Rank(list, score) {
+    if (!(score > 0)) return null;
+    for (var i = 0; i < list.length; i++) if (score > list[i].score) return i + 1;
+    return list.length < 10 ? list.length + 1 : null;
+  }
+
   function defaults() {
     return {
       version: 1,
       settings: { theme: 'grove', sound: true, touch: 'swipe', view: '2d', reducedMotion: 'auto' },
       best: { classic: 0, wrap: 0, daily: 0 },
       top10: { classic: [], wrap: [], daily: [] },
-      daily: { lastDate: null, officialScore: null, bestScore: 0, bestRun: null, streak: 0, played: 0 },
+      daily: { lastDate: null, officialScore: null, official: null, bestScore: 0, bestRun: null, streak: 0, played: 0 },
       stats: { runs: 0, apples: 0, ticks: 0, timeMs: 0, maxCombo: 1, bonusEaten: 0, wins: 0, bestLength: 0 },
       achievements: []
     };
@@ -91,32 +122,84 @@
       recordRun: function (summary) {
         checkMode(summary.mode);
         var data = load();
-        var prevBest = data.best[summary.mode] || 0;
+        var mode = summary.mode;
+        var prevBest = data.best[mode] || 0;
         var newBest = summary.score > prevBest;
-        if (newBest) data.best[summary.mode] = summary.score;
-        data.stats.runs++;
-        data.stats.apples += summary.apples || 0;
-        data.stats.ticks += summary.ticks || 0;
+        if (newBest) data.best[mode] = summary.score;
+
+        var st = data.stats;
+        st.runs++;
+        st.apples += summary.apples || 0;
+        st.ticks += summary.ticks || 0;
+        st.timeMs += summary.timeMs || 0;
+        st.bonusEaten += summary.bonusEaten || 0;
+        if ((summary.maxCombo || 1) > st.maxCombo) st.maxCombo = summary.maxCombo;
+        if ((summary.length || 0) > st.bestLength) st.bestLength = summary.length;
+        if (summary.won) st.wins++;
+
+        var dailyOfficial = false;
+        if (mode === 'daily' && summary.date) {
+          var d = data.daily;
+          if (d.lastDate !== summary.date) {
+            dailyOfficial = true;
+            d.streak = d.lastDate === previousDate(summary.date) ? d.streak + 1 : 1;
+            d.played++;
+            d.lastDate = summary.date;
+            d.officialScore = summary.score;
+            d.official = { score: summary.score, apples: summary.apples, level: summary.level, maxCombo: summary.maxCombo };
+            d.bestScore = summary.score;
+            d.bestRun = summary.run || null;
+          } else if (summary.score > d.bestScore) {
+            d.bestScore = summary.score;
+            d.bestRun = summary.run || null;
+          }
+        }
+
+        var unlocked = [];
+        for (var i = 0; i < ACHIEVEMENTS.length; i++) {
+          var ach = ACHIEVEMENTS[i];
+          if (data.achievements.indexOf(ach.id) === -1 && ach.test(summary, data)) {
+            data.achievements.push(ach.id);
+            unlocked.push(publicAchievement(ach));
+          }
+        }
+
+        var rank = top10Rank(data.top10[mode], summary.score);
         save();
         return {
           newBest: newBest,
-          best: data.best[summary.mode],
-          qualifiesTop10: false,   // Phase 3
-          rank: null,              // Phase 3
-          unlocked: [],            // Phase 3
-          dailyOfficial: false     // Phase 3
+          best: data.best[mode],
+          qualifiesTop10: rank !== null,
+          rank: rank,
+          unlocked: unlocked,
+          dailyOfficial: dailyOfficial
         };
       },
 
-      /** Save initials for a qualifying run. Returns its rank (1–10) or null. Phase 3. */
-      addTop10: function (mode, initials, summary) { checkMode(mode); return null; },
+      /** Save initials for a qualifying run. Returns its rank (1–10) or null. */
+      addTop10: function (mode, initials, summary) {
+        checkMode(mode);
+        var list = load().top10[mode];
+        var rank = top10Rank(list, summary.score);
+        if (rank === null) return null;
+        list.splice(rank - 1, 0, {
+          initials: sanitizeInitials(initials),
+          score: summary.score,
+          apples: summary.apples,
+          level: summary.level,
+          date: summary.date
+        });
+        if (list.length > 10) list.length = 10;
+        save();
+        return rank;
+      },
 
-      /** [{ initials, score, apples, level, date }] best first. Phase 3. */
+      /** [{ initials, score, apples, level, date }] best first. */
       getTop10: function (mode) { checkMode(mode); return load().top10[mode].slice(); },
 
       getStats: function () { return load().stats; },
 
-      /** { played: boolean, officialScore, bestScore, bestRun, streak, totalPlayed, number }. Phase 3. */
+      /** { played: boolean, officialScore, bestScore, bestRun, streak, totalPlayed, number } */
       getDaily: function (date) {
         var d = load().daily;
         return {
@@ -130,11 +213,27 @@
         };
       },
 
-      /** Wordle-style share text for the official daily run. Phase 3. */
-      dailyShareText: function (date) { return ''; },
+      /** Wordle-style share text for the official daily run ('' if not played). */
+      dailyShareText: function (date) {
+        var d = load().daily;
+        if (d.lastDate !== date || !d.official) return '';
+        var o = d.official;
+        var text = 'Snake Daily #' + dailyNumber(date) + ' \uD83D\uDC0D\n' +
+          formatNumber(o.score) + ' pts \u00B7 \uD83C\uDF4E\u00D7' + o.apples +
+          ' \u00B7 Lv ' + o.level + ' \u00B7 Combo \u00D7' + o.maxCombo;
+        if (d.streak > 1) text += '\n\uD83D\uDD25 ' + d.streak + '-day streak';
+        return text;
+      },
 
-      /** [{ id, name, description, unlocked }]. Phase 3. */
-      getAchievements: function () { return []; },
+      /** [{ id, name, description, unlocked }] */
+      getAchievements: function () {
+        var have = load().achievements;
+        return ACHIEVEMENTS.map(function (a) {
+          var p = publicAchievement(a);
+          p.unlocked = have.indexOf(a.id) !== -1;
+          return p;
+        });
+      },
 
       /** Wipe all saved data (for a "Reset progress" button). */
       reset: function () { cache = defaults(); save(); }
