@@ -32,8 +32,10 @@ function serve() {
   });
 }
 
+let lastOk = 'start';
 function check(cond, msg) {
   if (!cond) throw new Error('FAILED: ' + msg);
+  lastOk = msg;
   console.log('ok - ' + msg);
 }
 
@@ -99,6 +101,8 @@ function check(cond, msg) {
     server.close();
   }
 }()).catch(function (e) {
-  console.error(e.message || e);
+  const text = String((e && e.message) || e).split('\n').slice(0, 6).join(' | ');
+  // ::error:: lines become annotations on the GitHub run, readable without logging in
+  console.log('::error title=Browser smoke test::' + text + ' (last passed: ' + lastOk + ')');
   process.exit(1);
 });
