@@ -196,7 +196,10 @@
     var nx = head.x + d.x;
     var ny = head.y + d.y;
 
-    if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) {
+    if (state.mode === 'wrap') {
+      nx = (nx + state.cols) % state.cols;
+      ny = (ny + state.rows) % state.rows;
+    } else if (nx < 0 || nx >= state.cols || ny < 0 || ny >= state.rows) {
       return die(state, events, 'wall');
     }
 
@@ -212,19 +215,83 @@
     if (!eating) state.snake.pop();
     state.tick++;
 
+    var bonusBefore = state.bonus;
+    if (state.bonus && nx === state.bonus.x && ny === state.bonus.y) {
+      var bp = state.bonus.value;
+      state.score += bp;
+      state.bonusEaten++;
+      state.bonus = null;
+      events.push({ type: 'bonusEaten', x: nx, y: ny, points: bp });
+    }
+
     if (eating) {
+      if (state.comboTicksLeft > 0 && state.combo < CONFIG.maxCombo) {
+        state.combo++;
+        if (state.combo > state.maxCombo) state.maxCombo = state.combo;
+        events.push({ type: 'comboUp', combo: state.combo });
+      }
+      state.comboTicksLeft = CONFIG.comboWindow;
       var points = applePoints(state);
       state.score += points;
       state.apples++;
+      if (state.mode !== 'wrap' && state.level >= 6 &&
+          (nx === 0 || ny === 0 || nx === state.cols - 1 || ny === state.rows - 1)) {
+        state.closeCalls++;
+      }
       events.push({ type: 'ate', x: nx, y: ny, points: points, combo: state.combo });
+
+      var level = Math.min(CONFIG.maxLevel, 1 + Math.floor(state.apples / CONFIG.applesPerLevel));
+      if (level > state.level) {
+        state.level = level;
+        events.push({ type: 'levelUp', level: level });
+      }
+
       state.food = randomFreeCell(state);
+      if (!state.food && state.bonus) {
+        // Last free cell is under the bonus: turn it into the final apple.
+        events.push({ type: 'bonusExpired', x: state.bonus.x, y: state.bonus.y });
+        state.food = { x: state.bonus.x, y: state.bonus.y };
+        state.bonus = null;
+      }
       if (!state.food) {
         state.status = 'won';
         state.score += CONFIG.winBonus;
         events.push({ type: 'won', bonus: CONFIG.winBonus });
+        return events;
+      }
+
+      if (state.apples % CONFIG.bonusEvery === 0 && !state.bonus) {
+        var cell = randomFreeCell(state);
+        if (cell) {
+          state.bonus = { x: cell.x, y: cell.y, ticksLeft: CONFIG.bonusLifetime, lifetime: CONFIG.bonusLifetime, value: 0 };
+          state.bonus.value = bonusValue(state);
+          events.push({ type: 'bonusSpawned', x: cell.x, y: cell.y, lifetime: CONFIG.bonusLifetime });
+        }
+      }
+    } else if (state.comboTicksLeft > 0) {
+      state.comboTicksLeft--;
+      if (state.comboTicksLeft === 0 && state.combo > 1) {
+        state.combo = 1;
+        events.push({ type: 'comboLost' });
+      }
+    }
+
+    if (state.bonus && state.bonus === bonusBefore) {
+      state.bonus.ticksLeft--;
+      if (state.bonus.ticksLeft <= 0) {
+        events.push({ type: 'bonusExpired', x: state.bonus.x, y: state.bonus.y });
+        state.bonus = null;
+      } else {
+        state.bonus.value = bonusValue(state);
       }
     }
     return events;
+  }
+
+  function bonusValue(state) {
+    var b = state.bonus;
+    var p = CONFIG.bonusMinPoints + (CONFIG.bonusMaxPoints - CONFIG.bonusMinPoints) * (b.ticksLeft / b.lifetime);
+    return state.level * Math.round(p);
   }
 
   function die(state, events, cause) {
@@ -289,6 +356,29 @@
     return r.state;
   }
 
+  /**
+   * Re-simulate a submitted run and check its score (for an online leaderboard).
+   * Returns { valid, score, status, reason }.
+   */
+  function verifyRun(run, claimedScore, maxTicks) {
+    var fail = function (reason) { return { valid: false, score: null, status: null, reason: reason }; };
+    if (!run || run.version !== CONFIG.runVersion) return fail('bad version');
+    if (!MODES[run.mode]) return fail('bad mode');
+    if (!(run.cols >= 5 && run.cols <= 100 && run.rows >= 5 && run.rows <= 100)) return fail('bad board');
+    if (!Array.isArray(run.inputs)) return fail('bad inputs');
+    var lastTick = 0;
+    for (var i = 0; i < run.inputs.length; i++) {
+      var inp = run.inputs[i];
+      if (!Array.isArray(inp) || !(inp[0] >= lastTick) || inp[0] % 1 !== 0 || !DIRS[inp[1]]) return fail('bad input ' + i);
+      lastTick = inp[0];
+    }
+    if (run.mode === 'daily' && run.date && run.seed !== dailySeed(run.date)) return fail('seed does not match date');
+    var end = replay(run, maxTicks || 200000);
+    if (end.status !== 'dead' && end.status !== 'won') return fail('run did not finish');
+    if (end.score !== claimedScore) return { valid: false, score: end.score, status: end.status, reason: 'score mismatch' };
+    return { valid: true, score: end.score, status: end.status, reason: null };
+  }
+
   /** End-of-run summary to pass to SnakeStorage.recordRun / addTop10. */
   function summarize(state) {
     return {
@@ -321,6 +411,7 @@
     createReplayer: createReplayer,
     replay: replay,
     summarize: summarize,
+    verifyRun: verifyRun,
     dailySeed: dailySeed,
     randomSeed: randomSeed,
     today: today
