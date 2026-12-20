@@ -117,6 +117,110 @@ body {
   background: var(--surface);
 }
 
+.combo-wrap {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.combo-wrap[hidden] {
+  display: none;
+}
+
+.combo-label {
+  font-size: 0.85rem;
+  font-weight: 800;
+  color: var(--theme-accent);
+  font-variant-numeric: tabular-nums;
+  min-width: 24px;
+}
+
+.combo-track {
+  width: 64px;
+  height: 8px;
+  border-radius: 999px;
+  background: var(--surface-hover);
+  overflow: hidden;
+  border: 1px solid var(--panel-border);
+}
+
+.combo-fill {
+  height: 100%;
+  width: 0%;
+  background: var(--theme-accent);
+  transition: width 80ms linear;
+}
+
+.combo-wrap.is-pulse .combo-label {
+  transform: scale(1.28);
+}
+
+.level-flash {
+  position: absolute;
+  top: 14%;
+  left: 50%;
+  transform: translateX(-50%);
+  padding: 8px 20px;
+  border-radius: 999px;
+  background: var(--panel-bg);
+  border: 2px solid var(--theme-accent);
+  color: var(--theme-text);
+  font-size: 1.25rem;
+  font-weight: 900;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  pointer-events: none;
+  z-index: 8;
+  box-shadow: 0 10px 30px rgba(0, 0, 0, 0.45);
+}
+
+.level-flash[hidden] {
+  display: none;
+}
+
+.dpad {
+  display: grid;
+  grid-template-areas:
+    ". up ."
+    "left . right"
+    ". down .";
+  grid-template-columns: repeat(3, 56px);
+  grid-template-rows: repeat(3, 52px);
+  gap: 6px;
+  justify-content: center;
+  flex-shrink: 0;
+  margin: 0 auto;
+  touch-action: none;
+}
+
+.dpad[hidden] {
+  display: none;
+}
+
+.dpad-btn {
+  border-radius: 14px;
+  border: 1px solid var(--panel-border);
+  background: var(--panel-bg);
+  color: var(--theme-text);
+  font-size: 1.2rem;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  touch-action: manipulation;
+}
+
+.dpad-btn:active {
+  background: var(--theme-accent);
+  border-color: var(--theme-accent);
+  color: #ffffff;
+}
+
+.dpad-up { grid-area: up; }
+.dpad-left { grid-area: left; }
+.dpad-right { grid-area: right; }
+.dpad-down { grid-area: down; }
+
 .hud-actions {
   display: flex;
   align-items: center;

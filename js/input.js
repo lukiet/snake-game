@@ -12,9 +12,16 @@
     KeyD: 'right'
   };
 
+  const SWIPE_THRESHOLD = 24;
+
   function create(handlers) {
     const onDir = handlers.onDir || function () {};
     const onAction = handlers.onAction || function () {};
+    let swipeEl = null;
+    let swipeEnabled = true;
+    let activePointerId = null;
+    let anchorX = 0;
+    let anchorY = 0;
 
     function handleKeyDown(e) {
       const target = e.target;
@@ -73,17 +80,81 @@
       }
     }
 
-    function attach() {
+    function handlePointerDown(e) {
+      if (!swipeEnabled || (e.pointerType === 'mouse' && e.button !== 0)) {
+        return;
+      }
+      activePointerId = e.pointerId;
+      anchorX = e.clientX;
+      anchorY = e.clientY;
+    }
+
+    function handlePointerMove(e) {
+      if (!swipeEnabled || activePointerId !== e.pointerId) {
+        return;
+      }
+      const dx = e.clientX - anchorX;
+      const dy = e.clientY - anchorY;
+      const absX = Math.abs(dx);
+      const absY = Math.abs(dy);
+
+      if (absX < SWIPE_THRESHOLD && absY < SWIPE_THRESHOLD) {
+        return;
+      }
+
+      e.preventDefault();
+      if (absX > absY) {
+        onDir(dx > 0 ? 'right' : 'left');
+      } else {
+        onDir(dy > 0 ? 'down' : 'up');
+      }
+      // Reset drag anchor so a single L-shaped swipe queues two crisp turns.
+      anchorX = e.clientX;
+      anchorY = e.clientY;
+    }
+
+    function handlePointerEnd(e) {
+      if (activePointerId === e.pointerId) {
+        activePointerId = null;
+      }
+    }
+
+    function attach(targetSwipeEl) {
       document.addEventListener('keydown', handleKeyDown, { passive: false });
+      if (targetSwipeEl) {
+        swipeEl = targetSwipeEl;
+        swipeEl.addEventListener('pointerdown', handlePointerDown);
+        swipeEl.addEventListener('pointermove', handlePointerMove, { passive: false });
+        swipeEl.addEventListener('pointerup', handlePointerEnd);
+        swipeEl.addEventListener('pointercancel', handlePointerEnd);
+        swipeEl.addEventListener('pointerleave', handlePointerEnd);
+      }
+    }
+
+    function setSwipeEnabled(val) {
+      swipeEnabled = Boolean(val);
+      if (!swipeEnabled) {
+        activePointerId = null;
+      }
     }
 
     function detach() {
       document.removeEventListener('keydown', handleKeyDown);
+      if (swipeEl) {
+        swipeEl.removeEventListener('pointerdown', handlePointerDown);
+        swipeEl.removeEventListener('pointermove', handlePointerMove);
+        swipeEl.removeEventListener('pointerup', handlePointerEnd);
+        swipeEl.removeEventListener('pointercancel', handlePointerEnd);
+        swipeEl.removeEventListener('pointerleave', handlePointerEnd);
+        swipeEl = null;
+      }
+      activePointerId = null;
     }
 
     return {
       attach: attach,
-      detach: detach
+      detach: detach,
+      setSwipeEnabled: setSwipeEnabled
     };
   }
 

@@ -11,14 +11,40 @@
 
   let settings = Storage.getSettings();
   let selectedMode = 'classic';
-  let screen = 'title'; // 'title' | 'countdown' | 'playing' | 'paused' | 'over'
+  let screen = 'title'; // 'title' | 'countdown' | 'playing' | 'paused' | 'dying' | 'over'
   let game = null;
   let paused = false;
   let countdownTimer = null;
+  let deathTimer = null;
   let countdownSteps = 0;
   let acc = 0;
   let lastFrameTime = 0;
   let rafId = null;
+
+  const osReducedMotion = window.matchMedia
+    ? window.matchMedia('(prefers-reduced-motion: reduce)')
+    : null;
+
+  function isReducedMotion() {
+    return Boolean(settings.reducedMotion || (osReducedMotion && osReducedMotion.matches));
+  }
+
+  function vibrate(pattern) {
+    if (isReducedMotion()) {
+      return;
+    }
+    if (navigator && typeof navigator.vibrate === 'function') {
+      try {
+        navigator.vibrate(pattern);
+      } catch (err) {
+        // Ignore unsupported vibration failures.
+      }
+    }
+  }
+
+  function comboWindowTicks() {
+    return (Engine.CONFIG && Engine.CONFIG.comboWindow) ? Engine.CONFIG.comboWindow : 30;
+  }
 
   const renderer = Render2D.create();
   const audio = Audio.create();
@@ -39,6 +65,13 @@
     if (countdownTimer !== null) {
       window.clearInterval(countdownTimer);
       countdownTimer = null;
+    }
+  }
+
+  function clearDeathTimer() {
+    if (deathTimer !== null) {
+      window.clearTimeout(deathTimer);
+      deathTimer = null;
     }
   }
 
@@ -64,10 +97,11 @@
 
   function beginNewRun() {
     clearCountdown();
+    clearDeathTimer();
     game = newGameForMode(selectedMode);
     paused = false;
     acc = 0;
-    ui.updateHud(game, getBest(selectedMode));
+    ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     renderer.render(game, game.prevSnake, 0);
 
     startCountdown(function () {
@@ -102,11 +136,12 @@
 
   function returnToTitle() {
     clearCountdown();
+    clearDeathTimer();
     paused = false;
     acc = 0;
     game = newGameForMode(selectedMode);
     screen = 'title';
-    ui.updateHud(game, getBest(selectedMode));
+    ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     ui.showTitle(getTitleInfo());
     renderer.render(game, game.prevSnake, 0);
   }
@@ -138,13 +173,49 @@
     ui.updateSoundButtons(next);
   }
 
-  function handleRunFinished() {
-    screen = 'over';
-    const summary = Engine.summarize(game);
-    summary.deathCause = game.deathCause;
+  function cycleTouchMode() {
+    const order = ['swipe', 'dpad', 'off'];
+    const current = settings.touch || 'swipe';
+    const next = order[(order.indexOf(current) + 1) % order.length];
+    settings = Storage.setSettings({ touch: next });
+    input.setSwipeEnabled(next === 'swipe');
+    ui.updateTouchButtons(next);
+    window.requestAnimationFrame(handleResize);
+  }
+
+  function toggleReducedMotion() {
+    const next = !settings.reducedMotion;
+    settings = Storage.setSettings({ reducedMotion: next });
+    const effective = isReducedMotion();
+    renderer.setReducedMotion(effective);
+    ui.updateMotionButton(effective);
+  }
+
+  function handleRunFinished(delayMs) {
+    clearDeathTimer();
+    const finishedGame = game;
+    const summary = Engine.summarize(finishedGame);
+    summary.deathCause = finishedGame.deathCause;
     const result = Storage.recordRun(summary);
-    ui.updateHud(game, result.best);
-    ui.showGameOver(summary, result);
+    ui.updateHud(finishedGame, result.best, comboWindowTicks());
+
+    const showCard = function () {
+      screen = 'over';
+      if (result.newBest && summary.score > 0) {
+        audio.play('newBest');
+      }
+      ui.showGameOver(summary, result);
+    };
+
+    if (delayMs > 0 && !isReducedMotion()) {
+      screen = 'dying';
+      deathTimer = window.setTimeout(function () {
+        deathTimer = null;
+        showCard();
+      }, delayMs);
+    } else {
+      showCard();
+    }
   }
 
   function handleEvents(events) {
@@ -161,14 +232,39 @@
       switch (ev.type) {
         case 'ate':
           audio.play('ate', ev.combo);
+          vibrate(10);
+          break;
+        case 'comboUp':
+          audio.play('comboUp', ev.combo);
+          ui.pulseCombo();
+          break;
+        case 'comboLost':
+          audio.play('comboLost');
+          break;
+        case 'levelUp':
+          audio.play('levelUp', ev.level);
+          if (!isReducedMotion()) {
+            ui.showLevelFlash(ev.level);
+          }
+          break;
+        case 'bonusSpawned':
+          audio.play('bonusSpawned');
+          break;
+        case 'bonusEaten':
+          audio.play('bonusEaten');
+          vibrate([12, 20, 12]);
+          break;
+        case 'bonusExpired':
           break;
         case 'died':
           audio.play('died');
-          handleRunFinished();
+          vibrate([20, 30, 40]);
+          handleRunFinished(300);
           break;
         case 'won':
           audio.play('won');
-          handleRunFinished();
+          vibrate([20, 30, 40]);
+          handleRunFinished(180);
           break;
         default:
           // Ignore unknown future event types safely.
@@ -187,7 +283,7 @@
       while (acc >= stepMs) {
         acc -= stepMs;
         handleEvents(Engine.step(game));
-        ui.updateHud(game, getBest(selectedMode));
+        ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
         if (game.status !== 'playing') {
           acc = 0;
           break;
@@ -237,6 +333,18 @@
       audio.unlock();
       toggleSound();
     },
+    onCycleTouch: function () {
+      cycleTouchMode();
+    },
+    onToggleMotion: function () {
+      toggleReducedMotion();
+    },
+    onDir: function (dir) {
+      audio.unlock();
+      if (game && (screen === 'playing' || screen === 'countdown')) {
+        Engine.queueTurn(game, dir);
+      }
+    },
     onCycleTheme: function () {
       applyTheme(Themes.nextId(settings.theme), true, false);
     },
@@ -249,7 +357,7 @@
       }
       selectedMode = mode;
       game = newGameForMode(selectedMode);
-      ui.updateHud(game, getBest(selectedMode));
+      ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
       ui.updateTitle(getTitleInfo());
       renderer.render(game, game.prevSnake, 0);
     }
@@ -314,12 +422,24 @@
     const initialTheme = Themes.apply(settings.theme, { deferBg: true });
     const stage = document.getElementById('board-stage');
     renderer.init(stage, initialTheme);
+    renderer.setReducedMotion(isReducedMotion());
     game = newGameForMode(selectedMode);
-    ui.updateHud(game, getBest(selectedMode));
+    ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     ui.updateSoundButtons(settings.sound !== false);
+    const touchMode = settings.touch || 'swipe';
+    input.setSwipeEnabled(touchMode === 'swipe');
+    ui.updateTouchButtons(touchMode);
+    ui.updateMotionButton(isReducedMotion());
     ui.showTitle(getTitleInfo());
 
-    input.attach();
+    input.attach(stage);
+    if (osReducedMotion && typeof osReducedMotion.addEventListener === 'function') {
+      osReducedMotion.addEventListener('change', function () {
+        const effective = isReducedMotion();
+        renderer.setReducedMotion(effective);
+        ui.updateMotionButton(effective);
+      });
+    }
     window.addEventListener('resize', handleResize);
     document.addEventListener('visibilitychange', function () {
       if (document.hidden && screen === 'playing') {
@@ -343,6 +463,7 @@
 
   window.addEventListener('beforeunload', function () {
     clearCountdown();
+    clearDeathTimer();
     if (rafId !== null) {
       window.cancelAnimationFrame(rafId);
     }

@@ -35,6 +35,12 @@
             <span class="stat-label">Apples</span>
             <span id="hud-apples" class="stat-value">0</span>
           </div>
+          <div id="combo-wrap" class="combo-wrap" hidden>
+            <span id="hud-combo" class="combo-label">x1</span>
+            <div class="combo-track" role="progressbar" aria-label="Combo timer" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0">
+              <div id="combo-fill" class="combo-fill"></div>
+            </div>
+          </div>
           <span id="hud-mode" class="mode-pill">Classic</span>
         </div>
 
@@ -47,6 +53,7 @@
 
       <main class="stage-wrap">
         <div id="board-stage" class="board-stage"></div>
+        <div id="level-flash" class="level-flash" hidden aria-live="polite"></div>
 
         <!-- Title Overlay -->
         <section id="screen-title" class="overlay" aria-labelledby="title-heading">
@@ -96,6 +103,8 @@
               <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
               <button id="btn-pause-restart" class="btn" type="button">Restart</button>
               <button id="btn-pause-mute" class="btn" type="button">Sound: On</button>
+              <button id="btn-pause-touch" class="btn" type="button">Touch: Swipe</button>
+              <button id="btn-pause-motion" class="btn" type="button">Motion: Normal</button>
               <button id="btn-pause-menu" class="btn" type="button">Menu</button>
             </div>
           </div>
@@ -146,6 +155,14 @@
           </div>
         </section>
       </main>
+
+      <!-- Optional On-Screen D-Pad (Touch Mode: dpad) -->
+      <nav id="dpad" class="dpad" hidden aria-label="Touch direction pad">
+        <button class="dpad-btn dpad-up" type="button" data-dpad="up" aria-label="Move up">▲</button>
+        <button class="dpad-btn dpad-left" type="button" data-dpad="left" aria-label="Move left">◀</button>
+        <button class="dpad-btn dpad-right" type="button" data-dpad="right" aria-label="Move right">▶</button>
+        <button class="dpad-btn dpad-down" type="button" data-dpad="down" aria-label="Move down">▼</button>
+      </nav>
     </div>
   </div>
 </body>

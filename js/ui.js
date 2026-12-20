@@ -27,6 +27,11 @@
       els.hudLevel = el('hud-level');
       els.hudApples = el('hud-apples');
       els.hudMode = el('hud-mode');
+      els.comboWrap = el('combo-wrap');
+      els.hudCombo = el('hud-combo');
+      els.comboFill = el('combo-fill');
+      els.levelFlash = el('level-flash');
+      els.dpad = el('dpad');
       els.hudPauseBtn = el('btn-pause');
       els.hudMuteBtn = el('btn-mute');
       els.hudThemeBtn = el('btn-theme');
@@ -78,6 +83,22 @@
           if (cb.onToggleSound) cb.onToggleSound();
         });
       }
+      if (el('btn-pause-touch')) {
+        el('btn-pause-touch').addEventListener('click', function () {
+          if (cb.onCycleTouch) cb.onCycleTouch();
+        });
+      }
+      if (el('btn-pause-motion')) {
+        el('btn-pause-motion').addEventListener('click', function () {
+          if (cb.onToggleMotion) cb.onToggleMotion();
+        });
+      }
+      Array.prototype.slice.call(document.querySelectorAll('[data-dpad]')).forEach(function (btn) {
+        btn.addEventListener('pointerdown', function (e) {
+          e.preventDefault();
+          if (cb.onDir) cb.onDir(btn.getAttribute('data-dpad'));
+        });
+      });
       if (el('btn-over-retry')) {
         el('btn-over-retry').addEventListener('click', function () {
           if (cb.onRestart) cb.onRestart();
@@ -218,7 +239,43 @@
       if (els.overCombo) els.overCombo.textContent = 'x' + String(summary && summary.maxCombo ? summary.maxCombo : 1);
     }
 
-    function updateHud(state, best) {
+    let levelFlashTimer = null;
+    let comboPulseTimer = null;
+
+    function showLevelFlash(level) {
+      if (!els.levelFlash) {
+        return;
+      }
+      if (levelFlashTimer !== null) {
+        window.clearTimeout(levelFlashTimer);
+      }
+      els.levelFlash.textContent = 'LEVEL ' + String(level);
+      els.levelFlash.hidden = false;
+      levelFlashTimer = window.setTimeout(function () {
+        if (els.levelFlash) {
+          els.levelFlash.hidden = true;
+        }
+        levelFlashTimer = null;
+      }, 1100);
+    }
+
+    function pulseCombo() {
+      if (!els.comboWrap) {
+        return;
+      }
+      if (comboPulseTimer !== null) {
+        window.clearTimeout(comboPulseTimer);
+      }
+      els.comboWrap.classList.add('is-pulse');
+      comboPulseTimer = window.setTimeout(function () {
+        if (els.comboWrap) {
+          els.comboWrap.classList.remove('is-pulse');
+        }
+        comboPulseTimer = null;
+      }, 220);
+    }
+
+    function updateHud(state, best, comboWindow) {
       if (!state) {
         return;
       }
@@ -230,6 +287,38 @@
         els.hudMode.textContent = state.mode === 'daily'
           ? 'Daily'
           : (state.mode === 'wrap' ? 'Wrap' : 'Classic');
+      }
+      if (els.comboWrap && els.hudCombo && els.comboFill) {
+        const combo = state.combo || 1;
+        const left = state.comboTicksLeft || 0;
+        const win = comboWindow || 30;
+        const show = combo > 1 || left > 0;
+        els.comboWrap.hidden = !show;
+        els.hudCombo.textContent = 'x' + String(combo);
+        const pct = Math.max(0, Math.min(100, Math.round((left / win) * 100)));
+        els.comboFill.style.width = pct + '%';
+        const track = els.comboFill.parentNode;
+        if (track && track.setAttribute) {
+          track.setAttribute('aria-valuenow', String(pct));
+        }
+      }
+    }
+
+    function updateTouchButtons(touchMode) {
+      const btn = el('btn-pause-touch');
+      const labels = { swipe: 'Touch: Swipe', dpad: 'Touch: D-Pad', off: 'Touch: Off' };
+      if (btn) {
+        btn.textContent = labels[touchMode] || labels.swipe;
+      }
+      if (els.dpad) {
+        els.dpad.hidden = touchMode !== 'dpad';
+      }
+    }
+
+    function updateMotionButton(reduced) {
+      const btn = el('btn-pause-motion');
+      if (btn) {
+        btn.textContent = reduced ? 'Motion: Reduced' : 'Motion: Normal';
       }
     }
 
@@ -255,8 +344,12 @@
       showPlaying: showPlaying,
       showPause: showPause,
       showGameOver: showGameOver,
+      showLevelFlash: showLevelFlash,
+      pulseCombo: pulseCombo,
       updateHud: updateHud,
       updateSoundButtons: updateSoundButtons,
+      updateTouchButtons: updateTouchButtons,
+      updateMotionButton: updateMotionButton,
       formatTime: formatTime,
       formatNumber: formatNumber
     };

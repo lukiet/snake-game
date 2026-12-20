@@ -5,7 +5,7 @@
     grove: {
       id: 'grove',
       name: 'Twilight Grove',
-      bg: 'images/tree.jpg',
+      bg: 'images/tree.webp',
       board: '#0b0b12',
       grid: '#171724',
       border: '#ff2a85',
@@ -27,7 +27,7 @@
     courtyard: {
       id: 'courtyard',
       name: 'Courtyard',
-      bg: 'images/bg1.jpg',
+      bg: 'images/bg1.webp',
       board: '#0f1f18',
       grid: '#173024',
       border: '#22c55e',
@@ -49,7 +49,7 @@
     sapphire: {
       id: 'sapphire',
       name: 'Sapphire',
-      bg: 'images/bg2.jpg',
+      bg: 'images/bg2.webp',
       board: '#0b1120',
       grid: '#13203a',
       border: '#38bdf8',
