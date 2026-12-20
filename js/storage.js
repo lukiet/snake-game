@@ -20,7 +20,7 @@
       best: { classic: 0, wrap: 0, daily: 0 },
       top10: { classic: [], wrap: [], daily: [] },
       daily: { lastDate: null, officialScore: null, bestScore: 0, bestRun: null, streak: 0, played: 0 },
-      stats: { runs: 0, apples: 0, ticks: 0, maxCombo: 1, bonusEaten: 0 },
+      stats: { runs: 0, apples: 0, ticks: 0, timeMs: 0, maxCombo: 1, bonusEaten: 0, wins: 0, bestLength: 0 },
       achievements: []
     };
   }
@@ -85,7 +85,7 @@
 
       /**
        * Call once when a run ends (status 'dead' or 'won').
-       * summary: { mode, score, apples, length, ticks, level, maxCombo, bonusEaten, won, run, date }
+       * summary: SnakeEngine.summarize(game)
        * returns: { newBest, best, qualifiesTop10, rank, unlocked, dailyOfficial }
        */
       recordRun: function (summary) {

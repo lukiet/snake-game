@@ -107,7 +107,8 @@
   // ---------------------------------------------------------------- api
   /**
    * Create a new game in status 'ready'. Nothing moves until start().
-   * options: { mode: 'classic'|'wrap'|'daily', seed: uint32, cols?, rows? }
+   * options: { mode: 'classic'|'wrap'|'daily', seed?: uint32, date?: 'YYYY-MM-DD', cols?, rows? }
+   * Daily: pass date (the seed is derived from it). Others: pass seed (randomSeed()).
    */
   function createGame(options) {
     options = options || {};
@@ -115,7 +116,11 @@
     if (!MODES[mode]) throw new Error('Unknown mode: ' + mode);
     var cols = options.cols || CONFIG.cols;
     var rows = options.rows || CONFIG.rows;
-    var seed = (options.seed === undefined ? 1 : options.seed) >>> 0;
+    var date = options.date || null;
+    var seed;
+    if (options.seed !== undefined) seed = options.seed >>> 0;
+    else if (mode === 'daily' && date) seed = dailySeed(date);
+    else seed = 1;
 
     var headX = Math.min(cols - 1, Math.max(CONFIG.startLength - 1, Math.floor(cols / 5)));
     var headY = Math.floor(rows / 2);
@@ -127,8 +132,10 @@
       cols: cols,
       rows: rows,
       seed: seed,
+      date: date,
       rng: seed,
       tick: 0,
+      timeMs: 0,
       status: 'ready',
       dir: 'right',
       queue: [],
@@ -143,6 +150,7 @@
       comboTicksLeft: 0,
       maxCombo: 1,
       bonusEaten: 0,
+      closeCalls: 0,
       deathCause: null,
       inputs: []
     };
@@ -199,6 +207,7 @@
       if (state.snake[i].x === nx && state.snake[i].y === ny) return die(state, events, 'self');
     }
 
+    state.timeMs += tickMs(state);
     state.snake.unshift({ x: nx, y: ny });
     if (!eating) state.snake.pop();
     state.tick++;
@@ -241,6 +250,7 @@
       cols: state.cols,
       rows: state.rows,
       seed: state.seed,
+      date: state.date,
       inputs: state.inputs.map(function (inp) { return [inp[0], inp[1]]; })
     };
   }
@@ -250,7 +260,7 @@
    * const r = createReplayer(run); while (!r.done) { const events = r.step(); draw(r.state); }
    */
   function createReplayer(run) {
-    var state = createGame({ mode: run.mode, cols: run.cols, rows: run.rows, seed: run.seed });
+    var state = createGame({ mode: run.mode, cols: run.cols, rows: run.rows, seed: run.seed, date: run.date || null });
     var inputs = run.inputs || [];
     var next = 0;
     start(state);
@@ -279,6 +289,25 @@
     return r.state;
   }
 
+  /** End-of-run summary to pass to SnakeStorage.recordRun / addTop10. */
+  function summarize(state) {
+    return {
+      mode: state.mode,
+      score: state.score,
+      apples: state.apples,
+      length: state.snake.length,
+      ticks: state.tick,
+      timeMs: Math.round(state.timeMs),
+      level: state.level,
+      maxCombo: state.maxCombo,
+      bonusEaten: state.bonusEaten,
+      closeCalls: state.closeCalls,
+      won: state.status === 'won',
+      run: exportRun(state),
+      date: state.date || today()
+    };
+  }
+
   var SnakeEngine = {
     CONFIG: CONFIG,
     DIRS: DIRS,
@@ -291,6 +320,7 @@
     exportRun: exportRun,
     createReplayer: createReplayer,
     replay: replay,
+    summarize: summarize,
     dailySeed: dailySeed,
     randomSeed: randomSeed,
     today: today

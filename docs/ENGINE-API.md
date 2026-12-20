@@ -19,7 +19,7 @@ Status legend: ✅ works on `main` now · 🔜 shape is final, values filled in 
 
 | Function | Status | Description |
 | :--- | :---: | :--- |
-| `createGame({ mode, seed, cols?, rows? })` → `state` | ✅ | `mode`: `'classic'` \| `'wrap'` \| `'daily'`. Default board 30×20. Starts in status `'ready'` (nothing moves) |
+| `createGame({ mode, seed?, date?, cols?, rows? })` → `state` | ✅ | `mode`: `'classic'` \| `'wrap'` \| `'daily'`. Classic/wrap: pass `seed: SnakeEngine.randomSeed()`. Daily: pass `date: SnakeEngine.today()` (seed is derived from it, so a run that crosses midnight still counts for the day it started). Default board 30×20. Starts in status `'ready'` (nothing moves) |
 | `start(state)` → `boolean` | ✅ | `'ready'` → `'playing'`. Call when the countdown ends |
 | `queueTurn(state, dir)` → `boolean` | ✅ | `dir`: `'up'` \| `'down'` \| `'left'` \| `'right'`. Buffers up to 2 turns; rejects reversals/repeats. Accepted during `'ready'` and `'playing'` |
 | `step(state)` → `events[]` | ✅ | Advance exactly one tick. Does nothing unless `'playing'` |
@@ -55,9 +55,10 @@ function frame(now) {
 
 | Field | Status | Meaning |
 | :--- | :---: | :--- |
-| `mode`, `cols`, `rows`, `seed` | ✅ | Game setup |
+| `mode`, `cols`, `rows`, `seed`, `date` | ✅ | Game setup (`date` only for daily) |
 | `status` | ✅ | `'ready'` \| `'playing'` \| `'dead'` \| `'won'` |
-| `tick` | ✅ | Ticks played. Time survived ≈ sum of tick durations; for display use `tick` |
+| `tick` | ✅ | Ticks played |
+| `timeMs` | ✅ | Time survived in game milliseconds (sum of tick durations; pauses don't count) |
 | `dir` | ✅ | Current direction (for drawing the head's eyes) |
 | `snake` | ✅ | `[{x, y}, ...]`, **head first**, grid coordinates |
 | `prevSnake` | ✅ | Snake before the last step. Interpolate `prevSnake[i] → snake[i]` with `alpha`. When the snake grew, `snake` is one longer: draw the extra tail cell without interpolation |
@@ -67,7 +68,7 @@ function frame(now) {
 | `level` | 🔜 | 1–10 (stays 1 on `main`) |
 | `combo` | 🔜 | Current multiplier 1–5 (stays 1 on `main`) |
 | `comboTicksLeft` | 🔜 | Ticks left to keep the combo. Combo bar = `comboTicksLeft / SnakeEngine.CONFIG.comboWindow` |
-| `maxCombo`, `bonusEaten` | 🔜 | For the Game Over card |
+| `maxCombo`, `bonusEaten`, `closeCalls` | 🔜 | For the Game Over card / achievements |
 | `deathCause` | ✅ | `'wall'` \| `'self'` \| `null` |
 
 Constants: `SnakeEngine.CONFIG` (tuning numbers), `SnakeEngine.DIRS`, `SnakeEngine.OPPOSITE`.
@@ -94,7 +95,8 @@ Unknown event types must be ignored safely by the UI.
 | :--- | :---: | :--- |
 | `exportRun(state)` → `run` | ✅ | `{ version, mode, cols, rows, seed, inputs }`, small JSON, save it as-is |
 | `createReplayer(run)` → `{ state, step(), done }` | ✅ | Step a recorded run tick by tick, e.g. a translucent ghost snake in Daily mode, or "Watch best run" |
-| `replay(run)` → final `state` | ✅ | Instant full replay (used for verification) |
+| `replay(run)` → final `state` | ✅ | Instant full replay |
+| `verifyRun(run, claimedScore)` → `{ valid, score, reason }` | 🔜 | Re-simulates a run and checks the score (for a future online leaderboard) |
 
 ---
 
@@ -110,20 +112,20 @@ All calls are safe when `localStorage` is blocked (they just don't persist).
 | `recordRun(summary)` | ✅ / 🔜 | Call **once** per finished run. See below |
 | `addTop10(mode, initials, summary)` | 🔜 | Rank 1–10 or `null`. Call after the player enters 3-letter initials |
 | `getTop10(mode)` | 🔜 | `[{ initials, score, apples, level, date }]`, best first |
-| `getStats()` | ✅ / 🔜 | `{ runs, apples, ticks, maxCombo, bonusEaten }` |
+| `getStats()` | ✅ / 🔜 | `{ runs, apples, ticks, timeMs, maxCombo, bonusEaten, wins, bestLength }` |
 | `getDaily(date)` | ✅ / 🔜 | `{ played, officialScore, bestScore, bestRun, streak, totalPlayed, number }` |
 | `dailyShareText(date)` | 🔜 | Share string (empty until merged) |
 | `getAchievements()` | 🔜 | `[{ id, name, description, unlocked }]` |
 | `reset()` | ✅ | Wipes all progress |
 
-`summary` passed to `recordRun` / `addTop10`:
+`summary` passed to `recordRun` / `addTop10`: always build it with **`SnakeEngine.summarize(game)`** ✅ when the game ends:
 
 ```js
-{
-  mode: game.mode, score: game.score, apples: game.apples, length: game.snake.length,
-  ticks: game.tick, level: game.level, maxCombo: game.maxCombo, bonusEaten: game.bonusEaten,
-  won: game.status === 'won', run: SnakeEngine.exportRun(game), date: SnakeEngine.today()
-}
+const summary = SnakeEngine.summarize(game);
+// { mode, score, apples, length, ticks, timeMs, level, maxCombo, bonusEaten,
+//   closeCalls, won, run, date }
+const result = SnakeStorage.recordRun(summary);
+if (result.qualifiesTop10) { /* ask initials, then */ SnakeStorage.addTop10(summary.mode, initials, summary); }
 ```
 
 `recordRun` result:
