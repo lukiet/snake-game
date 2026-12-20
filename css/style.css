@@ -894,13 +894,55 @@ input:focus-visible {
   font-size: 0.72rem;
 }
 
-@media (max-width: 560px) {
+/* Phones: the board area is small, so the title card covers the whole screen
+   (instead of spilling over the score bar) and every group fits on one row. */
+@media (max-width: 560px), (max-height: 560px) {
+  #screen-title {
+    position: fixed;
+    inset: 0;
+    z-index: 50;
+    padding: 10px;
+    background: rgba(0, 0, 0, 0.45);
+  }
+
   #screen-title .panel {
-    padding: 14px 12px 12px;
+    max-height: calc(100dvh - 20px);
+    padding: 14px 10px 12px;
+  }
+
+  #screen-title .game-title {
+    font-size: 1.6rem;
+  }
+
+  #screen-title .tagline {
+    margin-bottom: 8px;
+    font-size: 0.85rem;
+  }
+
+  #screen-title .control-group {
+    margin-bottom: 8px;
+  }
+
+  #screen-title .pill-row {
+    flex-wrap: nowrap;
+    gap: 4px;
+  }
+
+  #screen-title .pill-btn {
+    flex: 1 1 auto;
+    min-width: 0;
+    padding: 7px 4px;
+    font-size: 0.74rem;
+    white-space: nowrap;
   }
 
   #screen-title .hint {
     display: none;
+  }
+
+  #screen-title .title-actions .btn {
+    flex: 1 1 0;
+    min-width: 0;
   }
 }
 
