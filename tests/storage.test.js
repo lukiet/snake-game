@@ -52,7 +52,7 @@ test('daily: first attempt official, streak, best run, share text', () => {
   assert.equal(d.bestScore, 2000);
   assert.deepEqual(d.bestRun, { seed: 2 });
   assert.equal(d.number, 2);
-  assert.equal(s.dailyShareText('2026-12-21'), 'Snake Daily #2 🐍\n1,340 pts · 🍎×37 · Lv 7 · Combo ×5');
+  assert.equal(s.dailyShareText('2026-12-21'), 'Python Rush Daily #2 🐍\n1,340 pts · 🍎×37 · Lv 7 · Combo ×5');
   s.recordRun(sum({ mode: 'daily', score: 10, date: '2026-12-22' }));
   assert.equal(s.getDaily('2026-12-22').streak, 2);
   assert.match(s.dailyShareText('2026-12-22'), /2-day streak/);

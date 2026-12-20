@@ -281,6 +281,9 @@
     summary.deathCause = finishedGame.deathCause;
     const result = Storage.recordRun(summary);
     result.shareText = summary.mode === 'daily' ? Storage.dailyShareText(summary.date) : '';
+    if (result.shareText && /^https?:$/.test(window.location.protocol)) {
+      result.shareText += '\n' + window.location.origin + window.location.pathname.replace(/index\.html$/, '');
+    }
     lastSummary = summary;
     lastResult = result;
     ui.updateHud(finishedGame, result.best, comboWindowTicks());

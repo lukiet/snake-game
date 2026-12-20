@@ -99,7 +99,7 @@
       renderer.shadowMap.type = THREE.PCFSoftShadowMap;
       const canvas = renderer.domElement;
       canvas.className = 'game-canvas';
-      canvas.setAttribute('aria-label', 'Snake game board (3D view)');
+      canvas.setAttribute('aria-label', 'Python Rush game board (3D view)');
       canvas.setAttribute('role', 'img');
       canvas.addEventListener('webglcontextlost', function (e) { e.preventDefault(); });
 

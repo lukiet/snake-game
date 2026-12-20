@@ -218,7 +218,7 @@
         var d = load().daily;
         if (d.lastDate !== date || !d.official) return '';
         var o = d.official;
-        var text = 'Snake Daily #' + dailyNumber(date) + ' \uD83D\uDC0D\n' +
+        var text = 'Python Rush Daily #' + dailyNumber(date) + ' \uD83D\uDC0D\n' +
           formatNumber(o.score) + ' pts \u00B7 \uD83C\uDF4E\u00D7' + o.apples +
           ' \u00B7 Lv ' + o.level + ' \u00B7 Combo \u00D7' + o.maxCombo;
         if (d.streak > 1) text += '\n\uD83D\uDD25 ' + d.streak + '-day streak';

@@ -759,3 +759,10 @@ input:focus-visible {
 .btn[hidden] {
   display: none;
 }
+
+.tagline {
+  margin: -4px 0 6px;
+  font-size: 0.95rem;
+  letter-spacing: 0.08em;
+  opacity: 0.75;
+}

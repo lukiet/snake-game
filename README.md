@@ -1,6 +1,6 @@
-# Snake
+# Python Rush: a Snake game
 
-A browser Snake game with levels, combos, bonus food, a Daily Challenge, local leaderboards and achievements. Plain HTML, CSS and JavaScript: no install, no build step.
+A browser Snake game by Biashara Softwares with levels, combos, bonus food, a Daily Challenge, local leaderboards and achievements. Plain HTML, CSS and JavaScript: no install, no build step.
 
 ## Play
 

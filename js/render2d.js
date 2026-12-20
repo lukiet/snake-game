@@ -27,7 +27,7 @@
       theme = initialTheme;
       canvas = document.createElement('canvas');
       canvas.className = 'game-canvas';
-      canvas.setAttribute('aria-label', 'Snake game board');
+      canvas.setAttribute('aria-label', 'Python Rush game board');
       canvas.setAttribute('role', 'img');
       ctx = canvas.getContext('2d');
       container.innerHTML = '';
