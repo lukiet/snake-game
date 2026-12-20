@@ -117,6 +117,8 @@ test('dailySeed is stable and differs between days', () => {
   assert.notEqual(E.dailySeed('2026-12-21'), E.dailySeed('2026-12-22'));
 });
 
-test('tickMs is 1000/7 at level 1', () => {
-  assert.ok(Math.abs(E.tickMs({ level: 1 }) - 1000 / 7) < 1e-9);
+test('tickMs follows the chosen speed', () => {
+  assert.ok(Math.abs(E.tickMs(E.createGame({ speed: 'slow' })) - 1000 / 6) < 1e-9);
+  assert.ok(Math.abs(E.tickMs(E.createGame({})) - 1000 / 9) < 1e-9);
+  assert.ok(Math.abs(E.tickMs(E.createGame({ speed: 'turbo' })) - 1000 / 15) < 1e-9);
 });

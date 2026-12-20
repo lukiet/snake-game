@@ -9,7 +9,8 @@
   'use strict';
 
   var STORAGE_KEY = 'snake.v1';
-  var MODES = ['classic', 'wrap', 'daily'];
+  var MODES = ['classic', 'wrap', 'daily', 'levels', 'cube'];
+  var LEVEL_COUNT = 10;
 
   var ACHIEVEMENTS = [
     { id: 'first-bite', name: 'First Bite', description: 'Eat your first apple', test: function (r) { return r.apples >= 1; } },
@@ -19,7 +20,9 @@
     { id: 'close-call', name: 'Close Call', description: 'Eat an apple next to a wall at level 6+', test: function (r) { return r.closeCalls >= 1; } },
     { id: 'marathon', name: 'Marathon', description: 'Survive 5 minutes in one run', test: function (r) { return r.timeMs >= 300000; } },
     { id: 'daily-regular', name: 'Daily Regular', description: 'Play 7 Daily Challenges', test: function (r, d) { return d.daily.played >= 7; } },
-    { id: 'board-master', name: 'Board Master', description: 'Fill the whole board', test: function (r) { return !!r.won; } }
+    { id: 'board-master', name: 'Board Master', description: 'Fill the whole board', test: function (r) { return !!r.won && r.mode !== 'levels'; } },
+    { id: 'maze-runner', name: 'Maze Runner', description: 'Finish all 10 levels', test: function (r) { return r.mode === 'levels' && !!r.won && r.stage === LEVEL_COUNT; } },
+    { id: 'cube-crawler', name: 'Cube Crawler', description: 'Eat 20 apples in one Cube run', test: function (r) { return r.mode === 'cube' && r.apples >= 20; } }
   ];
 
   function publicAchievement(a) { return { id: a.id, name: a.name, description: a.description }; }
@@ -48,8 +51,9 @@
     return {
       version: 1,
       settings: { theme: 'grove', sound: true, touch: 'swipe', view: '2d', reducedMotion: 'auto' },
-      best: { classic: 0, wrap: 0, daily: 0 },
-      top10: { classic: [], wrap: [], daily: [] },
+      best: { classic: 0, wrap: 0, daily: 0, levels: 0, cube: 0 },
+      top10: { classic: [], wrap: [], daily: [], levels: [], cube: [] },
+      levels: { unlocked: 1, best: {} },
       daily: { lastDate: null, officialScore: null, official: null, bestScore: 0, bestRun: null, streak: 0, played: 0 },
       stats: { runs: 0, apples: 0, ticks: 0, timeMs: 0, maxCombo: 1, bonusEaten: 0, wins: 0, bestLength: 0 },
       achievements: []
@@ -164,7 +168,15 @@
           }
         }
 
-        var rank = top10Rank(data.top10[mode], summary.score);
+        if (mode === 'levels' && summary.stage) {
+          var lv = data.levels;
+          var key = String(summary.stage);
+          if (summary.score > (lv.best[key] || 0)) lv.best[key] = summary.score;
+          if (summary.won) lv.unlocked = Math.min(LEVEL_COUNT, Math.max(lv.unlocked, summary.stage + 1));
+        }
+
+        // Levels are compared per stage (best per level), not in a shared top 10.
+        var rank = mode === 'levels' ? null : top10Rank(data.top10[mode], summary.score);
         save();
         return {
           newBest: newBest,
@@ -187,6 +199,7 @@
           score: summary.score,
           apples: summary.apples,
           level: summary.level,
+          speed: summary.speed || 'normal',
           date: summary.date
         });
         if (list.length > 10) list.length = 10;
@@ -198,6 +211,9 @@
       getTop10: function (mode) { checkMode(mode); return load().top10[mode].slice(); },
 
       getStats: function () { return load().stats; },
+
+      /** Level progress: { unlocked: highest playable stage, best: { '1': score, ... } } */
+      getLevels: function () { return load().levels; },
 
       /** { played: boolean, officialScore, bestScore, bestRun, streak, totalPlayed, number } */
       getDaily: function (date) {

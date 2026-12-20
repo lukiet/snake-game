@@ -67,7 +67,7 @@ test('achievements unlock once and are listed', () => {
   assert.deepEqual(ids, ['board-master', 'combo-king', 'first-bite', 'speed-demon']);
   assert.equal(s.recordRun(sum({ maxCombo: 5 })).unlocked.length, 0);
   assert.equal(s.getAchievements().filter((a) => a.unlocked).length, 4);
-  assert.equal(s.getAchievements().length, 8);
+  assert.equal(s.getAchievements().length, 10);
 });
 
 test('stats accumulate', () => {
@@ -80,4 +80,28 @@ test('stats accumulate', () => {
   assert.equal(st.bestLength, 10);
   assert.equal(st.maxCombo, 3);
   assert.equal(st.wins, 1);
+});
+
+test('levels: best per stage, unlock next on win, never in top 10', () => {
+  const s = createStorage(mem());
+  assert.equal(s.getLevels().unlocked, 1);
+  const r = s.recordRun(sum({ mode: 'levels', stage: 1, score: 300, won: false }));
+  assert.equal(r.qualifiesTop10, false);
+  assert.equal(s.getLevels().unlocked, 1);
+  s.recordRun(sum({ mode: 'levels', stage: 1, score: 900, won: true }));
+  assert.equal(s.getLevels().unlocked, 2);
+  assert.equal(s.getLevels().best['1'], 900);
+  s.recordRun(sum({ mode: 'levels', stage: 1, score: 100, won: true }));
+  assert.equal(s.getLevels().best['1'], 900);
+  const fin = s.recordRun(sum({ mode: 'levels', stage: 10, score: 5000, won: true }));
+  assert.equal(s.getLevels().unlocked, 10);
+  assert.ok(fin.unlocked.some((a) => a.id === 'maze-runner'));
+  assert.ok(!fin.unlocked.some((a) => a.id === 'board-master'));
+});
+
+test('top 10 entries remember the speed', () => {
+  const s = createStorage(mem());
+  s.recordRun(sum({ score: 500, speed: 'turbo' }));
+  s.addTop10('classic', 'ABC', sum({ score: 500, speed: 'turbo' }));
+  assert.equal(s.getTop10('classic')[0].speed, 'turbo');
 });

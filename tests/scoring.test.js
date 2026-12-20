@@ -54,21 +54,34 @@ test('eating on the last tick of the window keeps the combo', () => {
   assert.equal(s.combo, 2);
 });
 
-test('apple points = 10 × level × combo', () => {
-  const s = big();
+test('apple points = 10 × level × combo × speed multiplier', () => {
+  const s = game({ cols: 100, rows: 5, speed: 'slow' });
   const e1 = eatNext(s).find((e) => e.type === 'ate');
   assert.equal(e1.points, 10);
   const e2 = eatNext(s).find((e) => e.type === 'ate');
   assert.equal(e2.points, 20);
+  const t = game({ cols: 100, rows: 5, speed: 'turbo' });
+  assert.equal(eatNext(t).find((e) => e.type === 'ate').points, 40);
 });
 
-test('level up every 5 apples, speeds up, caps at max', () => {
+test('level up every 5 apples, caps at max; fixed speeds stay fixed', () => {
   const s = big();
+  const before = E.tickMs(s);
   let ups = 0;
   for (let i = 0; i < 60; i++) ups += eatNext(s).filter((e) => e.type === 'levelUp').length;
   assert.equal(s.level, C.maxLevel);
   assert.equal(ups, C.maxLevel - 1);
-  assert.ok(E.tickMs(s) < E.tickMs({ level: 1 }));
+  assert.equal(E.tickMs(s), before);
+});
+
+test('rush speed rises with every apple and caps; daily always uses rush', () => {
+  const s = game({ cols: 100, rows: 5, speed: 'rush' });
+  const r0 = E.tickRate(s);
+  eatNext(s);
+  assert.ok(E.tickRate(s) > r0);
+  for (let i = 0; i < 80; i++) eatNext(s);
+  assert.equal(E.tickRate(s), C.speeds.rush.maxRate);
+  assert.equal(E.createGame({ mode: 'daily', date: '2026-12-25', speed: 'slow' }).speed, 'rush');
 });
 
 test('bonus food spawns on the 7th apple, decays, expires', () => {
