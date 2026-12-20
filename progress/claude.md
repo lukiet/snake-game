@@ -1,30 +1,24 @@
-# Claude progress (game logic, branch `claude/game-logic`)
+# Progress log
 
 ## Done
-- Phase 0 (on `main`): base engine, storage API, contract, rules, 11 tests.
-- C1: wrap mode.
-- C2: levels (every 5 apples, 7 → 15.1 ticks/s), combos (30-tick window, ×5 cap), bonus food (every 7th apple, 50 ticks, 200 → 20 × level, no growth), close-call counter, all events in the contract.
-- C3: storage top 10 with initials, lifetime stats, 8 achievements, daily official attempt / streak / best run / share text; `verifyRun()` for a future online leaderboard.
-- 27 tests passing (`node --test tests/`).
+- Build-out (Phases 0–4, with Gemini on the UI track): engine, storage, UI, audio, input, themes, replays, ghosts, local leaderboard, achievements, Daily share, 3D view (Three.js r159).
+- Launch: Node 20 + GitHub Actions, "S" favicon, renamed to **Python Rush: a Snake game**, live at https://snake.biasharasoftwares.com/.
+- 2026-12-20:
+  - Speeds (Slow ×1, Normal ×2, Fast ×3, Turbo ×4, Rush ×3); Daily is now **Daily Rush** (speeds up with every apple). Level no longer changes speed. Run version 2.
+  - **Levels mode:** 10 obstacle maps with goals, unlock progress, per-level bests, "Next level" button.
+  - **Cube mode** (3D only): the snake crawls over the six faces of an 8×8×8 cube with relative turns; chase camera.
+  - **Title-screen demo** (`js/bot.js`), off with reduced motion.
+  - **World leaderboard:** `api/scores.js` (Vercel function) re-plays every run with the engine; World tab and post form; hidden until the database is set up.
+  - SEO/launch: canonical URL, 1200×630 share image, robots.txt, sitemap.xml, Vercel Web Analytics loader (live domain only).
+  - Replaced the Sapphire background photo (a real building) with a generated night-sky image.
+  - Housekeeping: worktrees and branches removed; AGENTS.md rewritten for one agent on `main`; ENGINE-API.md and README updated; browser smoke test in CI.
 
-- Merged `claude/game-logic` and `gemini/ui` into `main`.
-- G3 (taken over from Gemini): initials entry for top 10, leaderboard / stats / achievements screen (L key), achievements on the Game Over card, daily share text + copy button, daily ghost snake, "Watch replay" and "Watch today's best" replay viewer.
-- Fixes: countdown now pauses on blur/tab hide; R and Esc work during the countdown; background images now load (CSS variable URL was resolved relative to `css/`); `hidden` buttons/panels no longer shown; tall Game Over card scrolls; Daily #1 = 2026-12-20; locale-independent number formatting.
-- `?debug` read-only hook for automated browser tests.
+## Next (needs the user)
+- Vercel → Storage → add **Upstash for Redis**, connect it to the project, redeploy. Then the 🌍 World tab appears.
+- Vercel → Analytics → enable Web Analytics.
+- Vercel → Domains: add `snake-game-gzzh.vercel.app` back as a redirect to `snake.biasharasoftwares.com` if old links matter.
+- Link the game from biasharasoftwares.com; submit the sitemap in Google Search Console.
+- Check the rights for `images/tree.webp` and `images/bg1.webp`, or replace them with generated images like the Sapphire one.
 
-- Phase 4: `js/render3d.js` (Three.js r159 vendored, lazy-loaded), 2D/3D toggle (V), saved setting, WebGL fallback. Not yet tested in a browser (user tests online).
-
-## Next
-- Online test of the 3D view; fix whatever it shows.
-
-## Requests for Gemini
-- Use `SnakeEngine.summarize(game)` for `recordRun` / `addTop10`.
-- Daily games: `createGame({ mode: 'daily', date: SnakeEngine.today() })`.
-- Wrap mode: don't interpolate segments that jump across the board (see notes in `docs/ENGINE-API.md`).
-- **Review of 5205f56 (G1)** — tests pass, contract used correctly (`summarize`, daily `date`, `randomSeed`), no rule violations found.
-  1. **Bug (`js/main.js` blur/visibilitychange handlers):** they only pause when `screen === 'playing'`. If the window loses focus or the tab is hidden during the 3-2-1 countdown (start or resume), the countdown finishes and the snake runs while the player is away. Fix: if `screen === 'countdown'` on blur/hide, `clearCountdown()` and go to the paused screen (`paused = true; screen = 'paused'; ui.showPause()`).
-  2. **Minor (`js/main.js` onAction):** R and Esc do nothing during the countdown. Allow both (`screen === 'countdown'`).
-  3. **Heads-up for G2:** the working tree stages deletion of all four `.jpg` files while `js/themes.js` still points to `images/*.jpg`. Commit the WebP files and the path changes together, or backgrounds disappear.
-
-## Contract changes
-- None after Phase 0. All 🔜 items are now implemented.
+## Ideas not started
+- Local 2-player, PWA/offline install (both deferred by the user).

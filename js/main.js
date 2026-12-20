@@ -904,7 +904,9 @@
   if (/[?&]debug\b/.test(window.location.search)) {
     window.__snake = {
       get game() { return game; },
-      get screen() { return screen; }
+      get screen() { return screen; },
+      get demoTick() { return demo ? demo.tick : null; },
+      get view() { return view; }
     };
   }
 

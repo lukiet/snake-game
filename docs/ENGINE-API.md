@@ -1,36 +1,56 @@
-# Engine & Storage API (the contract between the two tracks)
+# Python Rush: Engine, Storage and Online API
 
-This is the **only** interface between the game-logic track (Claude, `claude/game-logic`) and the UI track (Gemini, `gemini/ui`). The UI builds against exactly this. The logic track may add things but must not rename or remove anything here without a note in `progress/claude.md` under **Contract changes**.
+This is the contract between the game logic and the UI. The UI codes against exactly this, never against internals. Anything may be added; renaming or removing something needs a note in `progress/claude.md`.
 
-Both files are classic scripts (no ES modules) and also load in Node:
+All logic files are classic scripts (no ES modules). The pure ones also load in Node with `require()`:
 
 ```html
-<script defer src="js/engine.js"></script>   <!-- window.SnakeEngine -->
-<script defer src="js/storage.js"></script>  <!-- window.SnakeStorage -->
+<script defer src="js/levels.js"></script>   <!-- window.SnakeLevels  (level maps, data only) -->
+<script defer src="js/engine.js"></script>   <!-- window.SnakeEngine  (rules, pure) -->
+<script defer src="js/bot.js"></script>      <!-- window.SnakeBot     (title-screen demo player) -->
+<script defer src="js/storage.js"></script>  <!-- window.SnakeStorage (localStorage) -->
+<script defer src="js/online.js"></script>   <!-- window.SnakeOnline  (world leaderboard client) -->
 ```
-
-Status legend: ✅ implemented on `claude/game-logic` (on `main`, items added in Phases 1–3 return safe defaults until the merge).
 
 ---
 
 ## SnakeEngine
 
+### Modes and speeds
+
+| Mode | Board | Rules |
+| :--- | :--- | :--- |
+| `classic` | 30×20 | Walls kill |
+| `wrap` | 30×20 | Edges wrap around |
+| `daily` | 30×20 | Classic rules, seed from the date, always **Rush** speed |
+| `levels` | 30×20 + obstacles | 10 maps (`SnakeLevels`); eat `goal` apples to finish; obstacles kill |
+| `cube` | 6 faces of 8×8 | The snake crawls over the surface of a cube. **3D view only**. Turns are relative (`left`/`right`) |
+
+| Speed | Ticks/s | Score × |
+| :--- | :---: | :---: |
+| `slow` | 6 | 1 |
+| `normal` (default) | 9 | 2 |
+| `fast` | 12 | 3 |
+| `turbo` | 15 | 4 |
+| `rush` | 6, +0.3 per apple, max 18 | 3 |
+
+`SnakeEngine.MODES` and `SnakeEngine.SPEEDS` list the ids; `SnakeEngine.CONFIG.speeds` holds the numbers.
+
 ### Creating and running a game
 
-| Function | Status | Description |
-| :--- | :---: | :--- |
-| `createGame({ mode, seed?, date?, cols?, rows? })` → `state` | ✅ | `mode`: `'classic'` \| `'wrap'` \| `'daily'`. Classic/wrap: pass `seed: SnakeEngine.randomSeed()`. Daily: pass `date: SnakeEngine.today()` (seed is derived from it, so a run that crosses midnight still counts for the day it started). Default board 30×20. Starts in status `'ready'` (nothing moves) |
-| `start(state)` → `boolean` | ✅ | `'ready'` → `'playing'`. Call when the countdown ends |
-| `queueTurn(state, dir)` → `boolean` | ✅ | `dir`: `'up'` \| `'down'` \| `'left'` \| `'right'`. Buffers up to 2 turns; rejects reversals/repeats. Accepted during `'ready'` and `'playing'` |
-| `step(state)` → `events[]` | ✅ | Advance exactly one tick. Does nothing unless `'playing'` |
-| `tickMs(state)` → `number` | ✅ | Milliseconds per tick at the current level (speeds up with level) |
-| `randomSeed()` → `uint32` | ✅ | Seed for classic/wrap games |
-| `dailySeed('YYYY-MM-DD')` → `uint32` | ✅ | Seed for the daily challenge |
-| `today()` → `'YYYY-MM-DD'` | ✅ | Local date string |
+| Function | Description |
+| :--- | :--- |
+| `createGame({ mode, seed?, date?, speed?, stage? })` → `state` | Classic/wrap/levels/cube: pass `seed: SnakeEngine.randomSeed()`. Daily: pass `date: SnakeEngine.today()` (the seed comes from the date, speed is forced to `rush`). Levels: `stage` 1–10. Starts in status `'ready'` |
+| `start(state)` → `boolean` | `'ready'` → `'playing'`. Call when the countdown ends |
+| `queueTurn(state, dir)` → `boolean` | Flat boards: `'up'` \| `'down'` \| `'left'` \| `'right'`, reversals and repeats rejected. Cube: only `'left'` / `'right'`, relative to the heading. Buffers up to 2 turns |
+| `step(state)` → `events[]` | Advance exactly one tick. Does nothing unless `'playing'` |
+| `tickMs(state)` / `tickRate(state)` | Milliseconds per tick / ticks per second right now (Rush speeds up as you eat) |
+| `randomSeed()`, `dailySeed('YYYY-MM-DD')`, `today()` | Seeds and the local date |
+| `cellKey(cell)`, `sameCell(a, b)` | Helpers that work for flat and cube cells |
 
-The UI must **never** change `state` directly. Pause = simply stop calling `step()`.
+The UI must **never** change `state` directly. Pause = stop calling `step()`.
 
-### Recommended main loop (fixed tick, smooth drawing)
+### Main loop (fixed tick, smooth drawing)
 
 ```js
 let acc = 0, last = performance.now();
@@ -45,105 +65,115 @@ function frame(now) {
       if (game.status !== 'playing') break;
     }
   }
-  const alpha = Math.min(acc / SnakeEngine.tickMs(game), 1); // 0..1 between ticks
-  render(game, alpha);
+  render(game, Math.min(acc / SnakeEngine.tickMs(game), 1)); // alpha 0..1 between ticks
   requestAnimationFrame(frame);
 }
 ```
 
 ### `state` fields the UI may read
 
-| Field | Status | Meaning |
-| :--- | :---: | :--- |
-| `mode`, `cols`, `rows`, `seed`, `date` | ✅ | Game setup (`date` only for daily) |
-| `status` | ✅ | `'ready'` \| `'playing'` \| `'dead'` \| `'won'` |
-| `tick` | ✅ | Ticks played |
-| `timeMs` | ✅ | Time survived in game milliseconds (sum of tick durations; pauses don't count) |
-| `dir` | ✅ | Current direction (for drawing the head's eyes) |
-| `snake` | ✅ | `[{x, y}, ...]`, **head first**, grid coordinates |
-| `prevSnake` | ✅ | Snake before the last step. Interpolate `prevSnake[i] → snake[i]` with `alpha`. When the snake grew, `snake` is one longer: draw the extra tail cell without interpolation |
-| `food` | ✅ | `{x, y}` or `null` (only `null` after winning) |
-| `bonus` | ✅ | `null` or `{ x, y, ticksLeft, lifetime, value }`. `value` = points if eaten now. Ring = `ticksLeft / lifetime` |
-| `score`, `apples` | ✅ | |
-| `level` | ✅ | 1–10 |
-| `combo` | ✅ | Current multiplier 1–5 |
-| `comboTicksLeft` | ✅ | Ticks left to keep the combo. Combo bar = `comboTicksLeft / SnakeEngine.CONFIG.comboWindow` |
-| `maxCombo`, `bonusEaten`, `closeCalls` | ✅ | For the Game Over card / achievements |
-| `deathCause` | ✅ | `'wall'` \| `'self'` \| `null` |
+| Field | Meaning |
+| :--- | :--- |
+| `mode`, `speed`, `seed`, `date` | Setup (`date` only for daily) |
+| `cols`, `rows` | Flat board size (30×20) |
+| `size` | Cube edge in cells (8), cube mode only |
+| `stage`, `goal` | Levels mode: level number and apples needed to finish |
+| `obstacles` | `[{x, y}]` blocked cells (levels mode; empty otherwise) |
+| `status` | `'ready'` \| `'playing'` \| `'dead'` \| `'won'` |
+| `tick`, `timeMs` | Ticks played; game time in ms (pauses don't count) |
+| `dir` | Current direction. Cube: see `dirVec` |
+| `dirVec` | Cube only: heading as a unit vector `{x, y, z}` |
+| `snake` | Cells, **head first**. Flat cells are `{x, y}`. Cube cells are `{x, y, z, nx, ny, nz}`: lattice position plus the outward normal of the face it is on |
+| `prevSnake` | Snake before the last step: interpolate `prevSnake[i] → snake[i]` by alpha. If the snake grew, draw the extra tail cell as is. If two cells are more than one apart (wrap edge), don't interpolate |
+| `food` | A cell, or `null` after winning |
+| `bonus` | `null` or a cell plus `{ ticksLeft, lifetime, value }` (`value` = points if eaten now) |
+| `score`, `apples`, `level` | `level` 1–10 rises every 5 apples and multiplies apple points (it no longer changes speed) |
+| `combo`, `comboTicksLeft` | Multiplier 1–5; bar = `comboTicksLeft / CONFIG.comboWindow` |
+| `maxCombo`, `bonusEaten`, `closeCalls` | For the Game Over card and achievements |
+| `deathCause` | `'wall'` \| `'self'` \| `'obstacle'` \| `null` |
 
-Constants: `SnakeEngine.CONFIG` (tuning numbers), `SnakeEngine.DIRS`, `SnakeEngine.OPPOSITE`.
+Scoring: apple = 10 × level × combo × speed multiplier. Bonus food = level × (200 decaying to 20) × speed multiplier. Finishing a level = 500 × stage × speed multiplier. Filling the board = 10 000.
 
 ### Events returned by `step()`
 
-| Event | Status | Fields | Suggested reaction |
-| :--- | :---: | :--- | :--- |
-| `ate` | ✅ | `x, y, points, combo` | Particles, `+points` popup, eat sound (pitch by `combo`) |
-| `died` | ✅ | `cause` | Shake, death sound, then Game Over card |
-| `won` | ✅ | `bonus` | Victory screen |
-| `levelUp` | ✅ | `level` | "LEVEL n" flash, sound |
-| `comboUp` | ✅ | `combo` | Combo bar pulse |
-| `comboLost` | ✅ | — | Combo bar fade |
-| `bonusSpawned` | ✅ | `x, y, lifetime` | Jingle |
-| `bonusEaten` | ✅ | `x, y, points` | Big popup, arpeggio |
-| `bonusExpired` | ✅ | `x, y` | Fade out |
+Every event with a position has `x, y` and a full `cell` (use `cell` for cube mode).
 
-Unknown event types must be ignored safely by the UI.
+| Event | Fields | Reaction |
+| :--- | :--- | :--- |
+| `ate` | `cell, points, combo` | Particles, `+points` popup, sound pitched by combo |
+| `died` | `cause` | Shake, sound, then Game Over card |
+| `won` | `bonus, reason` (`'goal'` level finished \| `'board'` board filled) | Victory card |
+| `levelUp` | `level` | "LEVEL n" flash |
+| `comboUp` / `comboLost` | `combo` / — | Combo bar pulse / fade |
+| `bonusSpawned` | `cell, lifetime` | Jingle |
+| `bonusEaten` | `cell, points` | Big popup |
+| `bonusExpired` | `cell` | Fade out |
 
-### Replays and ghosts
+Unknown event types must be ignored.
 
-| Function | Status | Description |
-| :--- | :---: | :--- |
-| `exportRun(state)` → `run` | ✅ | `{ version, mode, cols, rows, seed, inputs }`, small JSON, save it as-is |
-| `createReplayer(run)` → `{ state, step(), done }` | ✅ | Step a recorded run tick by tick, e.g. a translucent ghost snake in Daily mode, or "Watch best run" |
-| `replay(run)` → final `state` | ✅ | Instant full replay |
-| `verifyRun(run, claimedScore)` → `{ valid, score, reason }` | ✅ | Re-simulates a run and checks the score (for a future online leaderboard) |
+### Replays and verification
+
+| Function | Description |
+| :--- | :--- |
+| `exportRun(state)` → `run` | `{ version, mode, speed, stage, cols, rows, seed, date, inputs }`: small JSON, the inputs are `[tick, dir]` |
+| `createReplayer(run)` → `{ state, step(), done }` | Step a recorded run tick by tick (ghosts, "Watch replay") |
+| `replay(run, maxTicks?)` → final `state` | Instant full replay |
+| `verifyRun(run, claimedScore, maxTicks?)` → `{ valid, score, status, reason, state }` | Re-plays a run and checks it finished with that score. Used by the server |
+| `summarize(state)` → `summary` | `{ mode, speed, stage, score, apples, length, ticks, timeMs, level, maxCombo, bonusEaten, closeCalls, won, run, date }` |
+
+`CONFIG.runVersion` (now 2) must go up whenever a rule change would make old runs replay differently.
+
+---
+
+## SnakeLevels
+
+`SnakeLevels.LEVELS[i]` = `{ name, goal, map }` (map: 20 strings of 30 chars, `#` = obstacle). `SnakeLevels.count` = 10. `SnakeLevels.obstacles(stage)` → `[{x, y}]`. The snake starts at (6,10) heading right; tests check every map is connected and has no dead ends.
+
+## SnakeBot
+
+`SnakeBot.choose(state)` → a direction for `queueTurn`, or `null` to keep going. Plays all modes (good enough to look alive, not perfect). Used only for the title-screen demo, which is off when reduced motion is on and never records anything.
 
 ---
 
 ## SnakeStorage
 
-All calls are safe when `localStorage` is blocked (they just don't persist).
+All calls are safe when `localStorage` is blocked (they just don't persist). Key: `snake.v1`.
 
-| Function | Status | Returns |
-| :--- | :---: | :--- |
-| `getSettings()` | ✅ | `{ theme, sound, touch, view, reducedMotion }` |
-| `setSettings(partial)` | ✅ | Updated settings (persisted) |
-| `getBest(mode)` | ✅ | Number |
-| `recordRun(summary)` | ✅ | Call **once** per finished run. See below |
-| `addTop10(mode, initials, summary)` | ✅ | Rank 1–10 or `null`. Call after the player enters 3-letter initials |
-| `getTop10(mode)` | ✅ | `[{ initials, score, apples, level, date }]`, best first |
-| `getStats()` | ✅ | `{ runs, apples, ticks, timeMs, maxCombo, bonusEaten, wins, bestLength }` |
-| `getDaily(date)` | ✅ | `{ played, officialScore, bestScore, bestRun, streak, totalPlayed, number }` |
-| `dailyShareText(date)` | ✅ | Share string (empty until merged) |
-| `getAchievements()` | ✅ | `[{ id, name, description, unlocked }]` |
-| `reset()` | ✅ | Wipes all progress |
-
-`summary` passed to `recordRun` / `addTop10`: always build it with **`SnakeEngine.summarize(game)`** ✅ when the game ends:
+| Function | Returns |
+| :--- | :--- |
+| `getSettings()` / `setSettings(partial)` | `{ theme, sound, touch, view, reducedMotion, speed, initials? }` |
+| `getBest(mode)` | Number |
+| `recordRun(summary)` | Call **once** per finished run. `{ newBest, best, qualifiesTop10, rank, unlocked, dailyOfficial }` |
+| `addTop10(mode, initials, summary)` | Rank 1–10 or `null`. Levels runs never enter the top 10 |
+| `getTop10(mode)` | `[{ initials, score, apples, level, speed, date }]`, best first |
+| `getLevels()` | `{ unlocked, best: { '1': score, ... } }`: finishing a level unlocks the next |
+| `getStats()` | `{ runs, apples, ticks, timeMs, maxCombo, bonusEaten, wins, bestLength }` |
+| `getDaily(date)` | `{ played, officialScore, bestScore, bestRun, streak, totalPlayed, number }` |
+| `dailyShareText(date)` | "Python Rush Daily #n" share text, or `''` |
+| `getAchievements()` | `[{ id, name, description, unlocked }]` (10 achievements) |
+| `reset()` | Wipes all progress |
 
 ```js
 const summary = SnakeEngine.summarize(game);
-// { mode, score, apples, length, ticks, timeMs, level, maxCombo, bonusEaten,
-//   closeCalls, won, run, date }
 const result = SnakeStorage.recordRun(summary);
 if (result.qualifiesTop10) { /* ask initials, then */ SnakeStorage.addTop10(summary.mode, initials, summary); }
 ```
 
-`recordRun` result:
-
-```js
-{
-  newBest: boolean,         // ✅ show "NEW BEST!"
-  best: number,             // ✅
-  qualifiesTop10: boolean,  // 🔜 if true, ask for initials, then addTop10()
-  rank: number | null,      // 🔜
-  unlocked: [{ id, name, description }], // 🔜 achievement toasts
-  dailyOfficial: boolean    // 🔜 true if this was today's official daily attempt (show Share)
-}
-```
-
 ---
 
-## Notes for the UI
+## SnakeOnline and `/api/scores` (world leaderboard)
 
-- **Wrap mode interpolation:** when the head crosses an edge, `prevSnake[i]` and `snake[i]` are on opposite sides of the board. If the distance between them is more than 1 cell, draw at `snake[i]` without interpolating (or interpolate off the edge and clip).
-- **Bonus food** never grows the snake and is not multiplied by the combo.
+Client (`js/online.js`):
+
+| Function | Description |
+| :--- | :--- |
+| `available()` → `Promise<boolean>` | `false` on `file://`, on hosts without the API, or before the database is set up. The UI then hides the World tab and the post form |
+| `top(mode, date?)` → `Promise<entries>` | `[{ rank, initials, score, apples, level, speed, date }]`, top 20 |
+| `submit(initials, summary)` → `Promise<{ score, rank }>` | Rejects with `err.status` 409 (already posted), 422 (run rejected), 429 (too many posts) |
+| `WORLD_MODES` | `['classic', 'wrap', 'cube', 'daily']` (levels has no world board) |
+
+Server (`api/scores.js` → `server/leaderboard.js`, a Vercel function with no npm packages):
+
+- `GET /api/scores?mode=classic|wrap|cube|daily[&date=YYYY-MM-DD]` → `{ mode, date, entries }`. Cached 15 s at the edge.
+- `POST /api/scores` with `{ initials, score, run }` re-plays the run with `verifyRun` and stores the **engine's** score. It rejects non-standard boards, levels runs, daily runs more than one day from today (UTC), the same run twice, and more than 6 posts a minute per IP. Each board keeps its top 100; daily boards expire after 8 days.
+- Storage: Upstash Redis over REST. Env `KV_REST_API_URL` + `KV_REST_API_TOKEN` (or `UPSTASH_REDIS_REST_URL` + `UPSTASH_REDIS_REST_TOKEN`). Without them every call returns 503 and the game stays local-only.

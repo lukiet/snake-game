@@ -1,7 +1,7 @@
 /*
  * Python Rush level maps (pure data). 30×20, '#' = obstacle, '.' = open.
  * The snake always starts at (6,10) heading right with its body at (5,10),(4,10).
- * Every map is checked by tests/levels.test.js: all open cells connected, no dead ends, clear start.
+ * Every map is checked by tests/modes.test.js: all open cells connected, no dead ends, clear start.
  * Loads as a classic <script> (window.SnakeLevels) and with require() in Node.
  */
 (function (root) {
