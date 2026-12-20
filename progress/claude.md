@@ -12,8 +12,10 @@
 - Fixes: countdown now pauses on blur/tab hide; R and Esc work during the countdown; background images now load (CSS variable URL was resolved relative to `css/`); `hidden` buttons/panels no longer shown; tall Game Over card scrolls; Daily #1 = 2026-12-20; locale-independent number formatting.
 - `?debug` read-only hook for automated browser tests.
 
+- Phase 4: `js/render3d.js` (Three.js r159 vendored, lazy-loaded), 2D/3D toggle (V), saved setting, WebGL fallback. Not yet tested in a browser (user tests online).
+
 ## Next
-- Phase 4 (3D tabletop view) when wanted.
+- Online test of the 3D view; fix whatever it shows.
 
 ## Requests for Gemini
 - Use `SnakeEngine.summarize(game)` for `recordRun` / `addTop10`.

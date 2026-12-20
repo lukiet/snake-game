@@ -53,7 +53,62 @@
     return (Engine.CONFIG && Engine.CONFIG.comboWindow) ? Engine.CONFIG.comboWindow : 30;
   }
 
-  const renderer = Render2D.create();
+  let renderer = Render2D.create();
+  let view = '2d';
+  let threeLoading = false;
+  let currentTheme = null;
+
+  // ---------- Phase 4: 2D / 3D view switch ----------
+  function loadThree(done) {
+    if (window.THREE) { done(true); return; }
+    if (threeLoading) return;
+    threeLoading = true;
+    const tag = document.createElement('script');
+    tag.src = 'vendor/three.min.js';
+    tag.onload = function () { threeLoading = false; done(Boolean(window.THREE)); };
+    tag.onerror = function () { threeLoading = false; done(false); };
+    document.head.appendChild(tag);
+  }
+
+  function useRenderer(next) {
+    const stage = document.getElementById('board-stage');
+    const theme = currentTheme || Themes.get(settings.theme);
+    let fresh = next === '3d' ? window.SnakeRender3D.create() : Render2D.create();
+    renderer.dispose();
+    try {
+      fresh.init(stage, theme);
+    } catch (err) {
+      // WebGL failed at runtime: fall back to 2D
+      fresh = Render2D.create();
+      fresh.init(stage, theme);
+      next = '2d';
+    }
+    renderer = fresh;
+    view = next;
+    renderer.setReducedMotion(isReducedMotion());
+    handleResize();
+    ui.updateViewButton(view);
+  }
+
+  function setView(next, persist) {
+    if (next === view) return;
+    if (persist) settings = Storage.setSettings({ view: next });
+    if (next === '2d') { useRenderer('2d'); return; }
+    ui.updateViewButton('loading');
+    loadThree(function (ok) {
+      if (ok && window.SnakeRender3D && window.SnakeRender3D.isSupported()) {
+        useRenderer('3d');
+      } else {
+        ui.updateViewButton('2d');
+        ui.toast('3D is not available on this device');
+        if (persist) settings = Storage.setSettings({ view: '2d' });
+      }
+    });
+  }
+
+  function toggleView() {
+    setView(view === '3d' ? '2d' : '3d', true);
+  }
   const audio = Audio.create();
   audio.setEnabled(settings.sound !== false);
 
@@ -184,6 +239,7 @@
 
   function applyTheme(themeId, persist, deferBg) {
     const theme = Themes.apply(themeId, { deferBg: deferBg });
+    currentTheme = theme;
     renderer.setTheme(theme);
     if (persist) {
       settings = Storage.setSettings({ theme: theme.id });
@@ -489,6 +545,9 @@
     onCycleTouch: function () {
       cycleTouchMode();
     },
+    onToggleView: function () {
+      toggleView();
+    },
     onOpenBoard: function () {
       openBoard();
     },
@@ -575,6 +634,10 @@
         }
         return;
       }
+      if (action === 'view') {
+        toggleView();
+        return;
+      }
       if (action === 'board') {
         if (screen === 'board') {
           closeBoard();
@@ -623,9 +686,14 @@
   function init() {
     ui.bind();
     const initialTheme = Themes.apply(settings.theme, { deferBg: true });
+    currentTheme = initialTheme;
     const stage = document.getElementById('board-stage');
     renderer.init(stage, initialTheme);
     renderer.setReducedMotion(isReducedMotion());
+    ui.updateViewButton('2d');
+    if (settings.view === '3d') {
+      setView('3d', false);
+    }
     game = newGameForMode(selectedMode);
     ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     ui.updateSoundButtons(settings.sound !== false);

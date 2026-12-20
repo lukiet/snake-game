@@ -593,8 +593,10 @@ docs/ENGINE-API.md    Claude
 4. **Exit:** all tests pass; full playthrough of every mode on desktop and a phone; no console errors; the Section 13 checklist passes.
 
 ### Phase 4 — 3D tabletop view (after the merge)
-- **Gemini** (`gemini/3d`): `js/render3d.js` with the same interface as `render2d.js` (Section 11), vendored Three.js, 2D/3D view toggle, WebGL fallback to 2D.
-- **Claude**: reviews; adds any engine hooks the 3D view needs (none expected).
+- [x] `js/render3d.js` with the same interface as `render2d.js` (Section 11): tabletop camera, lighting and soft shadows, instanced snake body, head with eyes, food with floor ring, bonus with countdown ring, particles, popups, shake, ghost snake. (Built by Claude on `claude/3d`; Gemini was out of quota.)
+- [x] Vendored Three.js r159 (`vendor/three.min.js`, last classic-script build, so double-click still works), loaded on demand.
+- [x] 2D/3D toggle (V key / HUD button), saved in settings; falls back to 2D without WebGL.
+- [ ] Test online on desktop and a phone (60 fps target, food readable within one second).
 
 ### Phase 5 — Optional extras
 - **Claude:** online leaderboard verification function (re-runs the engine), cube-surface topology + tests.
@@ -653,3 +655,4 @@ docs/ENGINE-API.md    Claude
 - **Rev 2 (2026-12-20):** Audit (Sections 1–5) kept and verified; added bug 3.4 (instant Game Over when food spawns on the starting cell) and corrected the description of the growth logic. Sections 6–14 rewritten: game-first roadmap with a deterministic engine, scoring/progression design, Daily Challenge, local leaderboards and achievements; 3D moved to Phase 4 as a renderer for the same engine, with cube-surface mode as an optional Phase 5 extra.
 - **Rev 3 (2026-12-20):** Section 12 reorganised into two parallel tracks with owners and branches (Claude: game logic on `claude/game-logic`; Gemini: UI on `gemini/ui`), Phase 0 shared base added, merge and integration step defined. Agent rules in `AGENTS.md`; contract in `docs/ENGINE-API.md`. Tuning constants live in `SnakeEngine.CONFIG` instead of a separate `config.js`.
 - **Rev 4 (2026-12-20):** Phases 0–3 complete and merged. Gemini built G1–G2; Claude built C1–C3 and G3 and fixed integration bugs (countdown pause, background image paths, hidden-element CSS).
+- **Rev 5 (2026-12-20):** Phase 4 3D tabletop view built (Three.js r159 vendored, loaded on demand).

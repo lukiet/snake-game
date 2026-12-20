@@ -11,6 +11,7 @@
   <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>
   <script defer src="js/render2d.js"></script>
+  <script defer src="js/render3d.js"></script>
   <script defer src="js/ui.js"></script>
   <script defer src="js/main.js"></script>
 </head>
@@ -45,6 +46,7 @@
         </div>
 
         <div class="hud-actions">
+          <button id="btn-view" class="icon-btn" type="button" aria-label="Switch to 3D view" title="2D / 3D view (V)">3D</button>
           <button id="btn-theme" class="icon-btn" type="button" aria-label="Cycle theme" title="Theme (T)">🎨</button>
           <button id="btn-mute" class="icon-btn" type="button" aria-label="Sound: On" aria-pressed="true" title="Mute (M)">🔊</button>
           <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">⏸</button>
@@ -90,7 +92,7 @@
               <button id="btn-open-board" class="btn" type="button">Leaderboard &amp; Stats</button>
               <button id="btn-watch-daily" class="btn" type="button" hidden>Watch today's best</button>
             </div>
-            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme · L leaderboard</p>
+            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme · V 2D/3D · L leaderboard</p>
           </div>
         </section>
 
