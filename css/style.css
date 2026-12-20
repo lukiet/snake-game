@@ -902,6 +902,12 @@ input:focus-visible {
     background: rgba(0, 0, 0, 0.5);
   }
 
+  /* the 3-2-1 countdown stays over the board, see-through */
+  .overlay.overlay-clear {
+    position: absolute;
+    background: transparent;
+  }
+
   .overlay .panel {
     max-height: calc(100dvh - 20px);
     overflow-y: auto;
