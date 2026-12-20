@@ -9,7 +9,7 @@
   }
 
   function formatNumber(n) {
-    return Number(n || 0).toLocaleString();
+    return String(Math.round(Number(n) || 0)).replace(/\B(?=(\d{3})+(?!\d))/g, ',');
   }
 
   function create(callbacks) {
@@ -125,6 +125,34 @@
         });
       }
 
+      function on(id, name, argFn) {
+        const node = el(id);
+        if (node) {
+          node.addEventListener('click', function () {
+            if (cb[name]) cb[name](argFn ? argFn() : undefined);
+          });
+        }
+      }
+      on('btn-open-board', 'onOpenBoard');
+      on('btn-board-back', 'onBoardBack');
+      on('btn-share', 'onShare');
+      on('btn-over-replay', 'onReplay');
+      on('btn-watch-daily', 'onWatchDaily');
+      on('btn-replay-exit', 'onReplayExit');
+      Array.prototype.slice.call(document.querySelectorAll('[data-board-mode]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (cb.onBoardMode) cb.onBoardMode(btn.getAttribute('data-board-mode'));
+        });
+      });
+      const form = el('initials-form');
+      if (form) {
+        form.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const input = el('initials-input');
+          if (cb.onSubmitInitials) cb.onSubmitInitials(input ? input.value : '');
+        });
+      }
+
       els.modeButtons.forEach(function (btn) {
         btn.addEventListener('click', function () {
           if (cb.onSelectMode) cb.onSelectMode(btn.getAttribute('data-mode'));
@@ -139,7 +167,7 @@
     }
 
     function hideAllOverlays() {
-      [els.screenTitle, els.screenCountdown, els.screenPause, els.screenOver].forEach(function (node) {
+      [els.screenTitle, els.screenCountdown, els.screenPause, els.screenOver, el('screen-board')].forEach(function (node) {
         if (node) {
           node.hidden = true;
         }
@@ -181,6 +209,10 @@
         } else {
           els.titleDailyInfo.hidden = true;
         }
+      }
+      const watch = el('btn-watch-daily');
+      if (watch) {
+        watch.hidden = !(info.mode === 'daily' && info.daily && info.daily.bestRun);
       }
     }
 
@@ -237,6 +269,147 @@
       if (els.overTime) els.overTime.textContent = formatTime(summary ? summary.timeMs : 0);
       if (els.overLevel) els.overLevel.textContent = String(summary && summary.level ? summary.level : 1);
       if (els.overCombo) els.overCombo.textContent = 'x' + String(summary && summary.maxCombo ? summary.maxCombo : 1);
+
+      const form = el('initials-form');
+      const saved = el('initials-saved');
+      if (saved) saved.hidden = true;
+      if (form) {
+        const qualifies = Boolean(result && result.qualifiesTop10);
+        form.hidden = !qualifies;
+        if (qualifies) {
+          el('initials-label').textContent = 'Top 10 (#' + result.rank + ')! Enter your initials';
+          const input = el('initials-input');
+          input.value = lastInitials;
+          window.setTimeout(function () { input.focus(); input.select(); }, 50);
+        }
+      }
+
+      const list = el('over-achievements');
+      if (list) {
+        list.textContent = '';
+        const unlocked = (result && result.unlocked) || [];
+        unlocked.forEach(function (a) { list.appendChild(achItem(a, true)); });
+        list.hidden = unlocked.length === 0;
+      }
+
+      const shareWrap = el('share-wrap');
+      if (shareWrap) {
+        const text = result && result.shareText;
+        shareWrap.hidden = !text;
+        el('share-text').textContent = text || '';
+        el('share-status').textContent = '';
+      }
+    }
+
+    let lastInitials = '';
+
+    function achItem(a, isNew) {
+      const li = document.createElement('li');
+      if (!isNew && !a.unlocked) li.className = 'is-locked';
+      const name = document.createElement('strong');
+      name.textContent = (isNew ? '🏆 ' : (a.unlocked ? '🏆 ' : '🔒 ')) + a.name;
+      const desc = document.createElement('span');
+      desc.textContent = a.description;
+      li.appendChild(name);
+      li.appendChild(desc);
+      return li;
+    }
+
+    function initialsSaved(initials, rank) {
+      lastInitials = initials;
+      const form = el('initials-form');
+      if (form) form.hidden = true;
+      const saved = el('initials-saved');
+      if (saved) {
+        saved.hidden = false;
+        saved.textContent = rank ? 'Saved as ' + initials + ' at #' + rank + '.' : 'Not saved.';
+      }
+      const retry = el('btn-over-retry');
+      if (retry) retry.focus();
+    }
+
+    function setShareStatus(text) {
+      const node = el('share-status');
+      if (node) node.textContent = text;
+    }
+
+    function showBoard(data) {
+      hideAllOverlays();
+      const screen = el('screen-board');
+      screen.hidden = false;
+      Array.prototype.slice.call(document.querySelectorAll('[data-board-mode]')).forEach(function (btn) {
+        const active = btn.getAttribute('data-board-mode') === data.mode;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+
+      const list = el('board-list');
+      list.textContent = '';
+      data.top10.forEach(function (row) {
+        const li = document.createElement('li');
+        const ini = document.createElement('span');
+        ini.className = 'initials';
+        ini.textContent = row.initials;
+        const meta = document.createElement('span');
+        meta.className = 'meta';
+        meta.textContent = '🍎' + row.apples + ' · Lv ' + row.level + ' · ' + row.date;
+        const score = document.createElement('span');
+        score.className = 'score';
+        score.textContent = formatNumber(row.score);
+        li.appendChild(ini);
+        li.appendChild(meta);
+        li.appendChild(score);
+        list.appendChild(li);
+      });
+      el('board-empty').hidden = data.top10.length > 0;
+
+      const st = data.stats;
+      const grid = el('stats-grid');
+      grid.textContent = '';
+      [
+        ['Runs', formatNumber(st.runs)],
+        ['Apples', formatNumber(st.apples)],
+        ['Time played', formatTime(st.timeMs)],
+        ['Best combo', 'x' + st.maxCombo],
+        ['Bonus food', formatNumber(st.bonusEaten)],
+        ['Longest snake', formatNumber(st.bestLength)],
+        ['Boards cleared', formatNumber(st.wins)],
+        ['Daily streak', String(data.daily.streak || 0)]
+      ].forEach(function (pair) {
+        const item = document.createElement('div');
+        item.className = 'summary-item';
+        const label = document.createElement('span');
+        label.className = 'stat-label';
+        label.textContent = pair[0];
+        const val = document.createElement('strong');
+        val.className = 'summary-val';
+        val.textContent = pair[1];
+        item.appendChild(label);
+        item.appendChild(val);
+        grid.appendChild(item);
+      });
+
+      const ach = el('ach-list');
+      ach.textContent = '';
+      data.achievements.forEach(function (a) { ach.appendChild(achItem(a, false)); });
+
+      el('btn-board-back').focus();
+    }
+
+    function showReplayBanner(show) {
+      const banner = el('replay-banner');
+      if (banner) banner.hidden = !show;
+      if (show) hideAllOverlays();
+    }
+
+    let toastTimer = null;
+    function toast(text) {
+      const node = el('toast');
+      if (!node) return;
+      node.textContent = text;
+      node.hidden = false;
+      if (toastTimer !== null) window.clearTimeout(toastTimer);
+      toastTimer = window.setTimeout(function () { node.hidden = true; toastTimer = null; }, 2600);
     }
 
     let levelFlashTimer = null;
@@ -351,6 +524,11 @@
       updateTouchButtons: updateTouchButtons,
       updateMotionButton: updateMotionButton,
       formatTime: formatTime,
+      initialsSaved: initialsSaved,
+      setShareStatus: setShareStatus,
+      showBoard: showBoard,
+      showReplayBanner: showReplayBanner,
+      toast: toast,
       formatNumber: formatNumber
     };
   }

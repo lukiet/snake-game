@@ -548,45 +548,45 @@ docs/ENGINE-API.md    Claude
 ### Claude track — game logic (`claude/game-logic`)
 
 **C1 — Rules hardening (Phase 1)**
-- [ ] Wrap mode (edges connect).
-- [ ] Tests for wrap, input edge cases, replay of runs that end in a win.
+- [x] Wrap mode (edges connect).
+- [x] Tests for wrap, input edge cases, replay of runs that end in a win.
 
 **C2 — Scoring & progression (Phase 2)**
-- [ ] Levels every 5 apples, speed curve 7 → ~15 ticks/s, `levelUp` event.
-- [ ] Combo system (30-tick window, ×5 cap): `comboUp` / `comboLost` events, `comboTicksLeft`, `maxCombo`.
-- [ ] Bonus food every 7th apple: 50-tick lifetime, decaying value, does not grow the snake; `bonusSpawned` / `bonusEaten` / `bonusExpired`.
-- [ ] Tests for every rule in Section 8.
+- [x] Levels every 5 apples, speed curve 7 → ~15 ticks/s, `levelUp` event.
+- [x] Combo system (30-tick window, ×5 cap): `comboUp` / `comboLost` events, `comboTicksLeft`, `maxCombo`.
+- [x] Bonus food every 7th apple: 50-tick lifetime, decaying value, does not grow the snake; `bonusSpawned` / `bonusEaten` / `bonusExpired`.
+- [x] Tests for every rule in Section 8.
 
 **C3 — Progress & daily (Phase 3)**
-- [ ] `storage.js`: top 10 per mode with initials, lifetime stats, achievements (Section 8 list), daily official attempt, streak, best daily run, share text.
-- [ ] `verifyRun(run, claimedScore)` in the engine (used later by the online leaderboard).
-- [ ] Storage tests with an in-memory backend.
+- [x] `storage.js`: top 10 per mode with initials, lifetime stats, achievements (Section 8 list), daily official attempt, streak, best daily run, share text.
+- [x] `verifyRun(run, claimedScore)` in the engine (used later by the online leaderboard).
+- [x] Storage tests with an in-memory backend.
 
 ### Gemini track — UI & presentation (`gemini/ui`)
 
 **G1 — A real game on screen (Phase 1)**
-- [ ] Single `index.html` + `css/style.css`; delete the legacy files (`index2.html`, `index3.html`, `snake*.js`, `snake.css`).
-- [ ] `js/main.js`: fixed-tick loop on `requestAnimationFrame` (example in the contract), pause on tab hide.
-- [ ] `js/input.js`: `keydown`, Arrows + WASD, `preventDefault`, ignore key repeat; Space/P, R, Enter, M, T, Esc.
-- [ ] `js/render2d.js`: responsive canvas sized by `devicePixelRatio`, grid, snake with head and eyes, food.
-- [ ] `js/ui.js`: title (mode select, best score), score bar, 3-2-1 countdown, pause overlay, Game Over card (score, apples, length, NEW BEST), instant restart.
-- [ ] `js/themes.js`: four themes as data (Section 10), instant switch, saved in settings.
+- [x] Single `index.html` + `css/style.css`; delete the legacy files (`index2.html`, `index3.html`, `snake*.js`, `snake.css`).
+- [x] `js/main.js`: fixed-tick loop on `requestAnimationFrame` (example in the contract), pause on tab hide.
+- [x] `js/input.js`: `keydown`, Arrows + WASD, `preventDefault`, ignore key repeat; Space/P, R, Enter, M, T, Esc.
+- [x] `js/render2d.js`: responsive canvas sized by `devicePixelRatio`, grid, snake with head and eyes, food.
+- [x] `js/ui.js`: title (mode select, best score), score bar, 3-2-1 countdown, pause overlay, Game Over card (score, apples, length, NEW BEST), instant restart.
+- [x] `js/themes.js`: four themes as data (Section 10), instant switch, saved in settings.
 
 **G2 — Feel (Phase 2)**
-- [ ] Smooth interpolation using `prevSnake` and `alpha`; rounded body, tail taper.
-- [ ] Particles, `+points` popups, screen shake, level-up flash, combo bar, bonus food countdown ring; all off under reduced motion.
-- [ ] `js/audio.js`: Web Audio sound effects (Section 10), mute toggle.
-- [ ] Swipe controls + optional D-pad, mobile layout (`100dvh`, safe areas, `touch-action: none`).
-- [ ] Backgrounds resized and converted to WebP; `bg3.jpg` deleted.
+- [x] Smooth interpolation using `prevSnake` and `alpha`; rounded body, tail taper.
+- [x] Particles, `+points` popups, screen shake, level-up flash, combo bar, bonus food countdown ring; all off under reduced motion.
+- [x] `js/audio.js`: Web Audio sound effects (Section 10), mute toggle.
+- [x] Swipe controls + optional D-pad, mobile layout (`100dvh`, safe areas, `touch-action: none`).
+- [x] Backgrounds resized and converted to WebP; `bg3.jpg` deleted.
 
 **G3 — Screens for progress (Phase 3)**
-- [ ] Initials entry when `qualifiesTop10`, leaderboard screen (top 10 per mode), stats screen.
-- [ ] Achievement toasts from `recordRun().unlocked`, achievements list.
-- [ ] Daily mode: "Daily #n", official vs practice label, Share button (`dailyShareText`), ghost snake from `getDaily().bestRun` via `createReplayer`.
-- [ ] "Watch best run" replay screen.
-- [ ] README: how to play, controls, screenshots.
+- [x] Initials entry when `qualifiesTop10`, leaderboard screen (top 10 per mode), stats screen.
+- [x] Achievement toasts from `recordRun().unlocked`, achievements list.
+- [x] Daily mode: "Daily #n", official vs practice label, Share button (`dailyShareText`), ghost snake from `getDaily().bestRun` via `createReplayer`.
+- [x] "Watch best run" replay screen.
+- [x] README: how to play, controls, screenshots.
 
-### Merge & integration (user + both agents)
+### Merge & integration (user + both agents) ✅ (done by Claude on 2026-12-20; Gemini ran out of quota after G2, so Claude finished G3)
 1. Merge `claude/game-logic` into `main`, then `gemini/ui`. The tracks edit different files, so conflicts are not expected.
 2. Claude reviews the UI code; Gemini reviews the logic code. Findings go into the progress files.
 3. Fixes on fresh branches (`claude/fixes`, `gemini/fixes`), merged again.
@@ -652,3 +652,4 @@ docs/ENGINE-API.md    Claude
 - **Rev 1:** Sections 1–14 (audit + 3D migration master plan).
 - **Rev 2 (2026-12-20):** Audit (Sections 1–5) kept and verified; added bug 3.4 (instant Game Over when food spawns on the starting cell) and corrected the description of the growth logic. Sections 6–14 rewritten: game-first roadmap with a deterministic engine, scoring/progression design, Daily Challenge, local leaderboards and achievements; 3D moved to Phase 4 as a renderer for the same engine, with cube-surface mode as an optional Phase 5 extra.
 - **Rev 3 (2026-12-20):** Section 12 reorganised into two parallel tracks with owners and branches (Claude: game logic on `claude/game-logic`; Gemini: UI on `gemini/ui`), Phase 0 shared base added, merge and integration step defined. Agent rules in `AGENTS.md`; contract in `docs/ENGINE-API.md`. Tuning constants live in `SnakeEngine.CONFIG` instead of a separate `config.js`.
+- **Rev 4 (2026-12-20):** Phases 0–3 complete and merged. Gemini built G1–G2; Claude built C1–C3 and G3 and fixed integration bugs (countdown pause, background image paths, hidden-element CSS).

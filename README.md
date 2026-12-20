@@ -1,2 +1,46 @@
-# snake-game
-simple 2d snake game using javascript, html and css
+# Snake
+
+A browser Snake game with levels, combos, bonus food, a Daily Challenge, local leaderboards and achievements. Plain HTML, CSS and JavaScript: no install, no build step.
+
+## Play
+
+Double-click `index.html`, or serve the folder (for example `python3 -m http.server`) and open it in a browser.
+
+## Controls
+
+| Action | Keyboard | Touch |
+| :--- | :--- | :--- |
+| Turn | Arrow keys / WASD | Swipe on the board, or the D-pad (Pause → Touch) |
+| Start / play again | Enter / Space | Play button |
+| Pause / resume | Space / P | ⏸ button |
+| Restart | R | |
+| Leaderboard & stats | L | |
+| Mute | M | 🔊 button |
+| Change theme | T | 🎨 button |
+| Back / menu | Esc | Menu button |
+
+The game pauses automatically when you switch tabs or windows.
+
+## Modes
+
+- **Classic:** walls kill you.
+- **Wrap:** edges connect to the opposite side.
+- **Daily:** the same apple positions for everyone today. Your first run is the official one and can be shared. Later runs are practice and race against a ghost of your best run.
+
+## Scoring
+
+- Apple: `10 × level × combo`.
+- **Levels:** every 5 apples, the snake speeds up (level 1–10).
+- **Combo:** eat again quickly to raise the multiplier up to ×5. The bar under the score shows how long you have.
+- **Bonus food** (diamond): appears after every 7th apple. It is worth more the faster you get it and does not make you longer.
+- Filling the whole board: +10,000.
+
+Scores, top 10s, stats, achievements and settings are saved in your browser.
+
+## Development
+
+- Game rules: `js/engine.js` (pure and deterministic), saved data: `js/storage.js`. Their API is in `docs/ENGINE-API.md`.
+- Tests: `node --test tests/`
+- Open `index.html?debug` to expose read-only `window.__snake` for automated testing.
+- Plan and roadmap: `ANALYSIS.md`. Rules for AI agents: `AGENTS.md`.
+- The original 2D version is kept at git tag `v1-legacy-2d`.

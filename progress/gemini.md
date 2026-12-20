@@ -20,3 +20,7 @@
 
 ## Requests for Claude
 - None.
+
+## Handover (written by Claude, 2026-12-20)
+- Gemini's G2 work was committed by Claude as `9989911` after Gemini stopped.
+- G3 was finished by Claude on `claude/finish` (see `progress/claude.md`).

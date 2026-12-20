@@ -86,7 +86,11 @@
             </div>
 
             <button id="btn-play" class="btn btn-primary" type="button">Play</button>
-            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme</p>
+            <div class="btn-row">
+              <button id="btn-open-board" class="btn" type="button">Leaderboard &amp; Stats</button>
+              <button id="btn-watch-daily" class="btn" type="button" hidden>Watch today's best</button>
+            </div>
+            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme · L leaderboard</p>
           </div>
         </section>
 
@@ -148,12 +152,62 @@
               </div>
             </div>
 
+            <form id="initials-form" class="initials-form" hidden>
+              <label for="initials-input" id="initials-label">Top 10! Enter your initials</label>
+              <div class="initials-row">
+                <input id="initials-input" name="initials" maxlength="3" autocomplete="off" spellcheck="false" placeholder="AAA" aria-describedby="initials-label">
+                <button class="btn btn-primary" type="submit">Save</button>
+              </div>
+            </form>
+            <p id="initials-saved" class="subtitle" hidden></p>
+
+            <ul id="over-achievements" class="ach-unlocked" hidden aria-label="Achievements unlocked"></ul>
+
+            <div id="share-wrap" class="share-wrap" hidden>
+              <pre id="share-text" class="share-text"></pre>
+              <button id="btn-share" class="btn" type="button">Copy result</button>
+              <span id="share-status" class="share-status" aria-live="polite"></span>
+            </div>
+
             <div class="btn-row">
               <button id="btn-over-retry" class="btn btn-primary" type="button">Play Again</button>
+              <button id="btn-over-replay" class="btn" type="button">Watch replay</button>
               <button id="btn-over-menu" class="btn" type="button">Menu</button>
             </div>
           </div>
         </section>
+        <!-- Leaderboard / Stats / Achievements -->
+        <section id="screen-board" class="overlay" hidden aria-labelledby="board-heading">
+          <div class="panel panel-wide">
+            <h2 id="board-heading" class="panel-title">Leaderboard</h2>
+            <div class="pill-row" role="group" aria-label="Leaderboard mode">
+              <button class="pill-btn is-active" type="button" data-board-mode="classic" aria-pressed="true">Classic</button>
+              <button class="pill-btn" type="button" data-board-mode="wrap" aria-pressed="false">Wrap</button>
+              <button class="pill-btn" type="button" data-board-mode="daily" aria-pressed="false">Daily</button>
+            </div>
+            <ol id="board-list" class="board-list"></ol>
+            <p id="board-empty" class="subtitle" hidden>No scores yet. Go set one!</p>
+
+            <h3 class="group-label section-label">Lifetime stats</h3>
+            <div id="stats-grid" class="summary-grid"></div>
+
+            <h3 class="group-label section-label">Achievements</h3>
+            <ul id="ach-list" class="ach-list"></ul>
+
+            <div class="btn-row">
+              <button id="btn-board-back" class="btn btn-primary" type="button">Back</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Replay banner -->
+        <div id="replay-banner" class="replay-banner" hidden>
+          <span>▶ REPLAY</span>
+          <button id="btn-replay-exit" class="btn" type="button">Exit (Esc)</button>
+        </div>
+
+        <!-- Achievement toast -->
+        <div id="toast" class="toast" hidden role="status" aria-live="polite"></div>
       </main>
 
       <!-- Optional On-Screen D-Pad (Touch Mode: dpad) -->
