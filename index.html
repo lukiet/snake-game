@@ -21,6 +21,7 @@
   <script defer src="js/engine.js"></script>
   <script defer src="js/bot.js"></script>
   <script defer src="js/storage.js"></script>
+  <script defer src="js/online.js"></script>
   <script defer src="js/themes.js"></script>
   <script defer src="js/audio.js"></script>
   <script defer src="js/input.js"></script>
@@ -197,6 +198,15 @@
             </form>
             <p id="initials-saved" class="subtitle" hidden></p>
 
+            <form id="world-form" class="initials-form" hidden>
+              <label for="world-input" id="world-label">Post to the world leaderboard</label>
+              <div class="initials-row">
+                <input id="world-input" name="world-initials" maxlength="3" autocomplete="off" spellcheck="false" placeholder="AAA" aria-describedby="world-label">
+                <button id="btn-world-post" class="btn" type="submit">Post</button>
+              </div>
+              <p id="world-status" class="share-status" aria-live="polite"></p>
+            </form>
+
             <ul id="over-achievements" class="ach-unlocked" hidden aria-label="Achievements unlocked"></ul>
 
             <div id="share-wrap" class="share-wrap" hidden>
@@ -217,6 +227,10 @@
         <section id="screen-board" class="overlay" hidden aria-labelledby="board-heading">
           <div class="panel panel-wide">
             <h2 id="board-heading" class="panel-title">Leaderboard</h2>
+            <div id="board-scope" class="pill-row" role="group" aria-label="Leaderboard scope" hidden>
+              <button class="pill-btn is-active" type="button" data-board-scope="local" aria-pressed="true">This device</button>
+              <button class="pill-btn" type="button" data-board-scope="world" aria-pressed="false">🌍 World</button>
+            </div>
             <div class="pill-row" role="group" aria-label="Leaderboard mode">
               <button class="pill-btn is-active" type="button" data-board-mode="classic" aria-pressed="true">Classic</button>
               <button class="pill-btn" type="button" data-board-mode="wrap" aria-pressed="false">Wrap</button>
@@ -224,7 +238,7 @@
               <button class="pill-btn" type="button" data-board-mode="daily" aria-pressed="false">Daily</button>
             </div>
             <ol id="board-list" class="board-list"></ol>
-            <p id="board-empty" class="subtitle" hidden>No scores yet. Go set one!</p>
+            <p id="board-empty" class="subtitle" hidden aria-live="polite">No scores yet. Go set one!</p>
 
             <h3 class="group-label section-label">Lifetime stats</h3>
             <div id="stats-grid" class="summary-grid"></div>

@@ -12,6 +12,7 @@
   let settings = Storage.getSettings();
   let selectedMode = 'classic';
   const Levels = window.SnakeLevels;
+  const Online = window.SnakeOnline;
   let selectedSpeed = (Engine.CONFIG.speeds[settings.speed] ? settings.speed : 'normal');
   let selectedStage = Math.max(1, Storage.getLevels().unlocked);
   let screen = 'title'; // 'title' | 'countdown' | 'playing' | 'paused' | 'dying' | 'over'
@@ -29,6 +30,11 @@
   let replayEndTimer = null;
   let returnTo = 'title';    // where board/replay screens go back to
   let lastSummary = null;
+  let worldAvailable = false;
+  let worldPost = null;      // { summary, state: 'idle'|'sending'|'done', text }
+  let boardMode = 'classic';
+  let boardScope = 'local';
+  const worldCache = {};     // 'mode|date' -> { loading, error, entries, at }
   let demo = null;           // attract-mode game played by SnakeBot behind the title screen
   let demoAcc = 0;
   let demoRestartAt = 0;
@@ -368,6 +374,7 @@
     }
     lastSummary = summary;
     lastResult = result;
+    worldPost = canPostWorld(summary) ? { summary: summary, state: 'idle', text: '' } : null;
     ui.updateHud(finishedGame, result.best, comboWindowTicks());
 
     const showCard = function () {
@@ -378,6 +385,7 @@
         audio.play('achievement');
       }
       ui.showGameOver(summary, result);
+      refreshWorldPost();
     };
 
     if (delayMs > 0 && !isReducedMotion()) {
@@ -547,9 +555,94 @@
       screen = 'over';
       ui.updateHud(game, getBest(game.mode), comboWindowTicks());
       ui.showGameOver(lastSummary, lastResult);
+      refreshWorldPost();
     } else {
       returnToTitle();
     }
+  }
+
+  // ---------- world leaderboard ----------
+  function canPostWorld(summary) {
+    return Boolean(worldAvailable && Online && summary && summary.score > 0 &&
+      Online.WORLD_MODES.indexOf(summary.mode) !== -1);
+  }
+
+  function refreshWorldPost() {
+    if (screen !== 'over' || !worldPost) {
+      return;
+    }
+    ui.showWorldPost(true);
+    if (worldPost.text) {
+      ui.setWorldStatus(worldPost.text, worldPost.state === 'idle' ? 'error' : worldPost.state);
+    }
+  }
+
+  function postWorld(raw) {
+    const post = worldPost;
+    if (!post || post.state !== 'idle') {
+      return;
+    }
+    const clean = String(raw || '').toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 3);
+    if (!clean) {
+      ui.setWorldStatus('Enter 1 to 3 letters or numbers.', 'error');
+      return;
+    }
+    settings = Storage.setSettings({ initials: clean });
+    post.state = 'sending';
+    post.text = 'Checking your run…';
+    ui.setWorldStatus(post.text, 'sending');
+    Online.submit(clean, post.summary).then(function (res) {
+      post.state = 'done';
+      post.text = res.rank ? 'Posted as ' + clean + '! World rank #' + res.rank + '.'
+        : 'Posted, but it is not in the world top 100 yet.';
+      delete worldCache[worldKey(post.summary.mode)];
+      if (worldPost === post) ui.setWorldStatus(post.text, 'done');
+      audio.play('click');
+    }).catch(function (err) {
+      const code = err && err.status;
+      post.state = code === 409 ? 'done' : 'idle';
+      post.text = code === 409 ? 'This run is already on the board.'
+        : (code === 429 ? 'Too many posts. Wait a minute and try again.'
+          : 'Could not post: ' + ((err && err.message) || 'network error') + '.');
+      if (worldPost === post) ui.setWorldStatus(post.text, post.state === 'done' ? 'done' : 'error');
+    });
+  }
+
+  function worldKey(mode) {
+    return mode + '|' + (mode === 'daily' ? Engine.today() : '');
+  }
+
+  function worldBoard(mode) {
+    const k = worldKey(mode);
+    const cached = worldCache[k];
+    if (cached && (cached.loading || Date.now() - cached.at < 30000)) {
+      return cached;
+    }
+    const entry = { loading: true, error: false, entries: [], at: Date.now() };
+    worldCache[k] = entry;
+    Online.top(mode, mode === 'daily' ? Engine.today() : null).then(function (rows) {
+      entry.entries = rows;
+    }).catch(function () {
+      entry.error = true;
+    }).then(function () {
+      entry.loading = false;
+      entry.at = Date.now();
+      if (screen === 'board' && boardScope === 'world' && boardMode === mode) {
+        showBoardNow(true);
+      }
+    });
+    return entry;
+  }
+
+  function showBoardNow(keepFocus) {
+    const data = boardData(boardMode);
+    data.scope = boardScope;
+    data.worldAvailable = worldAvailable;
+    data.keepFocus = Boolean(keepFocus);
+    if (worldAvailable && boardScope === 'world') {
+      data.world = worldBoard(boardMode);
+    }
+    ui.showBoard(data);
   }
 
   function boardData(mode) {
@@ -569,9 +662,11 @@
     if (screen !== 'board') {
       returnTo = screen;
     }
+    const wasBoard = screen === 'board';
     screen = 'board';
     const fallback = game && game.mode !== 'levels' ? game.mode : 'classic';
-    ui.showBoard(boardData(mode || fallback));
+    boardMode = mode || fallback;
+    showBoardNow(wasBoard);
   }
 
   function closeBoard() {
@@ -672,6 +767,17 @@
     },
     onBoardMode: function (mode) {
       openBoard(mode);
+    },
+    getInitials: function () {
+      return settings.initials || '';
+    },
+    onBoardScope: function (scope) {
+      boardScope = scope === 'world' ? 'world' : 'local';
+      if (screen === 'board') showBoardNow(true);
+    },
+    onPostWorld: function (initials) {
+      audio.unlock();
+      postWorld(initials);
     },
     onSubmitInitials: function (initials) {
       submitInitials(initials);
@@ -822,6 +928,12 @@
     ui.updateMotionButton(isReducedMotion());
     demo = makeDemo();
     ui.showTitle(getTitleInfo());
+    if (Online) {
+      Online.available().then(function (ok) {
+        worldAvailable = ok;
+        if (ok && screen === 'board') showBoardNow(true);
+      });
+    }
 
     input.attach(stage);
     if (osReducedMotion && typeof osReducedMotion.addEventListener === 'function') {

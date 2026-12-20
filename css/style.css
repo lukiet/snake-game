@@ -776,7 +776,8 @@ input:focus-visible {
 }
 
 .control-group[hidden],
-#btn-over-next[hidden] {
+#btn-over-next[hidden],
+.pill-row[hidden] {
   display: none;
 }
 
@@ -837,4 +838,20 @@ input:focus-visible {
 #screen-title .panel {
   max-height: 94dvh;
   overflow-y: auto;
+}
+
+/* World leaderboard */
+#world-status {
+  margin: 8px 0 0;
+  min-height: 1.2em;
+}
+
+.initials-row input:disabled,
+.initials-row .btn:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+#board-scope {
+  margin-bottom: 8px;
 }

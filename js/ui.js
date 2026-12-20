@@ -151,6 +151,19 @@
           if (cb.onBoardMode) cb.onBoardMode(btn.getAttribute('data-board-mode'));
         });
       });
+      Array.prototype.slice.call(document.querySelectorAll('[data-board-scope]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (cb.onBoardScope) cb.onBoardScope(btn.getAttribute('data-board-scope'));
+        });
+      });
+      const worldForm = el('world-form');
+      if (worldForm) {
+        worldForm.addEventListener('submit', function (e) {
+          e.preventDefault();
+          const input = el('world-input');
+          if (cb.onPostWorld) cb.onPostWorld(input ? input.value : '');
+        });
+      }
       const form = el('initials-form');
       if (form) {
         form.addEventListener('submit', function (e) {
@@ -321,6 +334,8 @@
         }
       }
 
+      showWorldPost(false);
+
       const list = el('over-achievements');
       if (list) {
         list.textContent = '';
@@ -378,8 +393,33 @@
       return li;
     }
 
+    function showWorldPost(show) {
+      const form = el('world-form');
+      if (!form) return;
+      form.hidden = !show;
+      const input = el('world-input');
+      const btn = el('btn-world-post');
+      input.disabled = false;
+      btn.disabled = false;
+      if (show && !input.value) input.value = lastInitials || (cb.getInitials ? cb.getInitials() : '');
+      el('world-status').textContent = '';
+    }
+
+    /** state: 'sending' | 'done' | 'error' */
+    function setWorldStatus(text, state) {
+      const status = el('world-status');
+      if (status) status.textContent = text;
+      const busy = state === 'sending' || state === 'done';
+      const input = el('world-input');
+      const btn = el('btn-world-post');
+      if (input) input.disabled = busy;
+      if (btn) btn.disabled = busy;
+    }
+
     function initialsSaved(initials, rank) {
       lastInitials = initials;
+      const worldInput = el('world-input');
+      if (worldInput && !worldInput.disabled) worldInput.value = initials;
       const form = el('initials-form');
       if (form) form.hidden = true;
       const saved = el('initials-saved');
@@ -406,9 +446,25 @@
         btn.setAttribute('aria-pressed', active ? 'true' : 'false');
       });
 
+      const scope = data.scope === 'world' && data.worldAvailable ? 'world' : 'local';
+      el('board-scope').hidden = !data.worldAvailable;
+      Array.prototype.slice.call(document.querySelectorAll('[data-board-scope]')).forEach(function (btn) {
+        const active = btn.getAttribute('data-board-scope') === scope;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      let rows = data.top10;
+      let emptyText = 'No scores yet. Go set one!';
+      if (scope === 'world') {
+        const w = data.world || { loading: true };
+        rows = w.entries || [];
+        emptyText = w.loading ? 'Loading world scores…'
+          : (w.error ? 'Could not load the world board. Try again later.' : 'No world scores yet. Be the first!');
+      }
+
       const list = el('board-list');
       list.textContent = '';
-      data.top10.forEach(function (row) {
+      rows.forEach(function (row) {
         const li = document.createElement('li');
         const ini = document.createElement('span');
         ini.className = 'initials';
@@ -424,7 +480,8 @@
         li.appendChild(score);
         list.appendChild(li);
       });
-      el('board-empty').hidden = data.top10.length > 0;
+      el('board-empty').hidden = rows.length > 0;
+      el('board-empty').textContent = emptyText;
 
       const st = data.stats;
       const grid = el('stats-grid');
@@ -456,7 +513,7 @@
       ach.textContent = '';
       data.achievements.forEach(function (a) { ach.appendChild(achItem(a, false)); });
 
-      el('btn-board-back').focus();
+      if (!data.keepFocus) el('btn-board-back').focus();
     }
 
     function showReplayBanner(show) {
@@ -598,6 +655,8 @@
       updateMotionButton: updateMotionButton,
       formatTime: formatTime,
       initialsSaved: initialsSaved,
+      showWorldPost: showWorldPost,
+      setWorldStatus: setWorldStatus,
       setShareStatus: setShareStatus,
       showBoard: showBoard,
       showReplayBanner: showReplayBanner,
