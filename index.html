@@ -1,18 +1,152 @@
 <!DOCTYPE html>
 <html lang="en">
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Snake Game By Lukie</title>
-    <link rel="stylesheet" href="snake.css">
-    <script src="snake.js"></script>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Snake Game</title>
+  <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/engine.js"></script>
+  <script defer src="js/storage.js"></script>
+  <script defer src="js/themes.js"></script>
+  <script defer src="js/audio.js"></script>
+  <script defer src="js/input.js"></script>
+  <script defer src="js/render2d.js"></script>
+  <script defer src="js/ui.js"></script>
+  <script defer src="js/main.js"></script>
 </head>
-<body style="background-image: url(images/tree.jpg);">      
-           <div class="one" style="border: 1px solid green;">
-            <h1>Snake Game</h1> 
-            <a href="index2.html"><button>Change Theme</button></a>
-            <a href="index.html"><button>Replay</button></a>
-            <canvas id="board" class="board"></canvas> 
-           </div>       
+<body>
+  <div id="app" class="app">
+    <div class="scrim">
+      <header class="hud" aria-label="Game status">
+        <div class="hud-stats" aria-live="polite" aria-atomic="true">
+          <div class="stat">
+            <span class="stat-label">Score</span>
+            <span id="hud-score" class="stat-value">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Best</span>
+            <span id="hud-best" class="stat-value">0</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Lv</span>
+            <span id="hud-level" class="stat-value">1</span>
+          </div>
+          <div class="stat">
+            <span class="stat-label">Apples</span>
+            <span id="hud-apples" class="stat-value">0</span>
+          </div>
+          <span id="hud-mode" class="mode-pill">Classic</span>
+        </div>
+
+        <div class="hud-actions">
+          <button id="btn-theme" class="icon-btn" type="button" aria-label="Cycle theme" title="Theme (T)">🎨</button>
+          <button id="btn-mute" class="icon-btn" type="button" aria-label="Sound: On" aria-pressed="true" title="Mute (M)">🔊</button>
+          <button id="btn-pause" class="icon-btn" type="button" aria-label="Pause game" title="Pause (P)">⏸</button>
+        </div>
+      </header>
+
+      <main class="stage-wrap">
+        <div id="board-stage" class="board-stage"></div>
+
+        <!-- Title Overlay -->
+        <section id="screen-title" class="overlay" aria-labelledby="title-heading">
+          <div class="panel">
+            <h1 id="title-heading" class="game-title">Snake</h1>
+            <p class="subtitle">Pick a mode and theme to begin</p>
+
+            <div class="control-group" role="group" aria-label="Game mode">
+              <span class="group-label">Mode</span>
+              <div class="pill-row">
+                <button class="pill-btn is-active" type="button" data-mode="classic" aria-pressed="true">Classic</button>
+                <button class="pill-btn" type="button" data-mode="wrap" aria-pressed="false">Wrap</button>
+                <button class="pill-btn" type="button" data-mode="daily" aria-pressed="false">Daily</button>
+              </div>
+            </div>
+
+            <div class="control-group" role="group" aria-label="Theme">
+              <span class="group-label">Theme</span>
+              <div class="pill-row">
+                <button class="pill-btn is-active" type="button" data-theme-choice="grove" aria-pressed="true">Grove</button>
+                <button class="pill-btn" type="button" data-theme-choice="courtyard" aria-pressed="false">Courtyard</button>
+                <button class="pill-btn" type="button" data-theme-choice="sapphire" aria-pressed="false">Sapphire</button>
+                <button class="pill-btn" type="button" data-theme-choice="retro" aria-pressed="false">Retro</button>
+              </div>
+            </div>
+
+            <div class="title-meta">
+              <span>Best: <strong id="title-best">0</strong></span>
+              <span id="title-daily-info" class="daily-badge" hidden></span>
+            </div>
+
+            <button id="btn-play" class="btn btn-primary" type="button">Play</button>
+            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme</p>
+          </div>
+        </section>
+
+        <!-- Countdown Overlay -->
+        <section id="screen-countdown" class="overlay overlay-clear" hidden aria-live="assertive">
+          <div id="countdown-value" class="countdown-number">3</div>
+        </section>
+
+        <!-- Pause Overlay -->
+        <section id="screen-pause" class="overlay" hidden aria-labelledby="pause-heading">
+          <div class="panel panel-narrow">
+            <h2 id="pause-heading" class="panel-title">Paused</h2>
+            <div class="btn-stack">
+              <button id="btn-resume" class="btn btn-primary" type="button">Resume</button>
+              <button id="btn-pause-restart" class="btn" type="button">Restart</button>
+              <button id="btn-pause-mute" class="btn" type="button">Sound: On</button>
+              <button id="btn-pause-menu" class="btn" type="button">Menu</button>
+            </div>
+          </div>
+        </section>
+
+        <!-- Game Over / Victory Overlay -->
+        <section id="screen-over" class="overlay" hidden aria-labelledby="over-title">
+          <div class="panel">
+            <div id="over-badge" class="best-badge" hidden>NEW BEST!</div>
+            <h2 id="over-title" class="panel-title">Game Over</h2>
+            <p id="over-cause" class="subtitle"></p>
+
+            <div class="summary-grid">
+              <div class="summary-item">
+                <span class="stat-label">Score</span>
+                <strong id="over-score" class="summary-val">0</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Best</span>
+                <strong id="over-best" class="summary-val">0</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Apples</span>
+                <strong id="over-apples" class="summary-val">0</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Length</span>
+                <strong id="over-length" class="summary-val">3</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Time</span>
+                <strong id="over-time" class="summary-val">0:00</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Level</span>
+                <strong id="over-level" class="summary-val">1</strong>
+              </div>
+              <div class="summary-item">
+                <span class="stat-label">Max Combo</span>
+                <strong id="over-combo" class="summary-val">x1</strong>
+              </div>
+            </div>
+
+            <div class="btn-row">
+              <button id="btn-over-retry" class="btn btn-primary" type="button">Play Again</button>
+              <button id="btn-over-menu" class="btn" type="button">Menu</button>
+            </div>
+          </div>
+        </section>
+      </main>
+    </div>
+  </div>
 </body>
 </html>
