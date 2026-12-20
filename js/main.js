@@ -45,7 +45,11 @@
     : null;
 
   function isReducedMotion() {
-    return Boolean(settings.reducedMotion || (osReducedMotion && osReducedMotion.matches));
+    // setting: true = on, false = off, 'auto' (default) = follow the OS
+    if (settings.reducedMotion === true || settings.reducedMotion === false) {
+      return settings.reducedMotion;
+    }
+    return Boolean(osReducedMotion && osReducedMotion.matches);
   }
 
   function vibrate(pattern) {
@@ -350,7 +354,7 @@
   }
 
   function toggleReducedMotion() {
-    const next = !settings.reducedMotion;
+    const next = !isReducedMotion();
     settings = Storage.setSettings({ reducedMotion: next });
     const effective = isReducedMotion();
     renderer.setReducedMotion(effective);
