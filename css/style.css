@@ -766,3 +766,75 @@ input:focus-visible {
   letter-spacing: 0.08em;
   opacity: 0.75;
 }
+
+/* ---------- speed, levels, cube ---------- */
+.mode-note {
+  margin: 6px 0 0;
+  min-height: 1.2em;
+  font-size: 0.85rem;
+  opacity: 0.8;
+}
+
+.control-group[hidden],
+#btn-over-next[hidden] {
+  display: none;
+}
+
+.stage-grid {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.stage-btn {
+  font: inherit;
+  font-size: 0.78rem;
+  line-height: 1.2;
+  padding: 6px 4px;
+  border-radius: 10px;
+  border: 1px solid var(--panel-border);
+  background: var(--surface);
+  color: var(--theme-text);
+  cursor: pointer;
+}
+
+.stage-btn strong {
+  display: block;
+  font-size: 1rem;
+}
+
+.stage-btn small {
+  display: block;
+  opacity: 0.7;
+  font-variant-numeric: tabular-nums;
+}
+
+.stage-btn.is-active {
+  border-color: var(--theme-accent);
+  box-shadow: 0 0 0 2px var(--theme-accent) inset;
+}
+
+.stage-btn:disabled {
+  opacity: 0.4;
+  cursor: not-allowed;
+}
+
+.stage-btn:focus-visible {
+  outline: 3px solid var(--theme-text);
+  outline-offset: 2px;
+}
+
+@media (max-width: 480px) {
+  .stage-grid {
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 4px;
+  }
+  .stage-btn {
+    font-size: 0.7rem;
+  }
+}
+
+#screen-title .panel {
+  max-height: 94dvh;
+  overflow-y: auto;
+}

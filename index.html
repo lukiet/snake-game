@@ -17,7 +17,9 @@
   <link rel="apple-touch-icon" href="apple-touch-icon.png">
   <meta name="theme-color" content="#0b0b12">
   <link rel="stylesheet" href="css/style.css">
+  <script defer src="js/levels.js"></script>
   <script defer src="js/engine.js"></script>
+  <script defer src="js/bot.js"></script>
   <script defer src="js/storage.js"></script>
   <script defer src="js/themes.js"></script>
   <script defer src="js/audio.js"></script>
@@ -81,8 +83,27 @@
               <div class="pill-row">
                 <button class="pill-btn is-active" type="button" data-mode="classic" aria-pressed="true">Classic</button>
                 <button class="pill-btn" type="button" data-mode="wrap" aria-pressed="false">Wrap</button>
+                <button class="pill-btn" type="button" data-mode="levels" aria-pressed="false">Levels</button>
+                <button class="pill-btn" type="button" data-mode="cube" aria-pressed="false">Cube 3D</button>
                 <button class="pill-btn" type="button" data-mode="daily" aria-pressed="false">Daily</button>
               </div>
+              <p id="mode-note" class="mode-note"></p>
+            </div>
+
+            <div id="speed-group" class="control-group" role="group" aria-label="Speed">
+              <span class="group-label">Speed</span>
+              <div class="pill-row">
+                <button class="pill-btn" type="button" data-speed="slow" aria-pressed="false">Slow ×1</button>
+                <button class="pill-btn is-active" type="button" data-speed="normal" aria-pressed="true">Normal ×2</button>
+                <button class="pill-btn" type="button" data-speed="fast" aria-pressed="false">Fast ×3</button>
+                <button class="pill-btn" type="button" data-speed="turbo" aria-pressed="false">Turbo ×4</button>
+                <button class="pill-btn" type="button" data-speed="rush" aria-pressed="false">Rush ×3</button>
+              </div>
+            </div>
+
+            <div id="stage-group" class="control-group" role="group" aria-label="Level" hidden>
+              <span class="group-label">Level</span>
+              <div id="stage-grid" class="stage-grid"></div>
             </div>
 
             <div class="control-group" role="group" aria-label="Theme">
@@ -105,7 +126,7 @@
               <button id="btn-open-board" class="btn" type="button">Leaderboard &amp; Stats</button>
               <button id="btn-watch-daily" class="btn" type="button" hidden>Watch today's best</button>
             </div>
-            <p class="hint">Arrows / WASD to turn · Space / P pause · R restart · M mute · T theme · V 2D/3D · L leaderboard</p>
+            <p class="hint">Arrows / WASD to turn (Cube: ← → turn) · Space / P pause · R restart · M mute · T theme · V 2D/3D · L leaderboard</p>
           </div>
         </section>
 
@@ -185,6 +206,7 @@
             </div>
 
             <div class="btn-row">
+              <button id="btn-over-next" class="btn btn-primary" type="button" hidden>Next level</button>
               <button id="btn-over-retry" class="btn btn-primary" type="button">Play Again</button>
               <button id="btn-over-replay" class="btn" type="button">Watch replay</button>
               <button id="btn-over-menu" class="btn" type="button">Menu</button>
@@ -198,6 +220,7 @@
             <div class="pill-row" role="group" aria-label="Leaderboard mode">
               <button class="pill-btn is-active" type="button" data-board-mode="classic" aria-pressed="true">Classic</button>
               <button class="pill-btn" type="button" data-board-mode="wrap" aria-pressed="false">Wrap</button>
+              <button class="pill-btn" type="button" data-board-mode="cube" aria-pressed="false">Cube</button>
               <button class="pill-btn" type="button" data-board-mode="daily" aria-pressed="false">Daily</button>
             </div>
             <ol id="board-list" class="board-list"></ol>

@@ -347,6 +347,37 @@
       ctx.stroke();
     }
 
+    // Obstacles: raised blocks in the theme's border colour with a cross-hatch,
+    // so they read differently from the snake and food even in grayscale.
+    function drawObstacles(list, m) {
+      if (!list || !list.length) {
+        return;
+      }
+      const inset = Math.max(1, m.cell * 0.06);
+      ctx.save();
+      for (let i = 0; i < list.length; i += 1) {
+        const x = m.offsetX + list[i].x * m.cell + inset;
+        const y = m.offsetY + list[i].y * m.cell + inset;
+        const s = m.cell - inset * 2;
+        ctx.globalAlpha = 0.85;
+        ctx.fillStyle = theme.grid;
+        roundRectPath(x, y, s, s, m.cell * 0.18);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+        ctx.strokeStyle = theme.border;
+        ctx.lineWidth = Math.max(1.5, m.cell * 0.09);
+        ctx.stroke();
+        ctx.globalAlpha = 0.55;
+        ctx.beginPath();
+        ctx.moveTo(x + s * 0.25, y + s * 0.25);
+        ctx.lineTo(x + s * 0.75, y + s * 0.75);
+        ctx.moveTo(x + s * 0.75, y + s * 0.25);
+        ctx.lineTo(x + s * 0.25, y + s * 0.75);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
     function drawBoard(m, cols, rows, mode) {
       ctx.fillStyle = theme.board;
       ctx.fillRect(m.offsetX, m.offsetY, m.boardW, m.boardH);
@@ -493,6 +524,12 @@
 
       const m = getMetrics(lastCols, lastRows);
       drawBoard(m, state.cols, state.rows, state.mode);
+      if (state.mode === 'cube') {
+        // Cube mode is drawn by the 3D renderer only; main.js switches views for it.
+        ctx.restore();
+        return;
+      }
+      drawObstacles(state.obstacles, m);
 
       if (options && options.ghost && options.ghost.snake) {
         drawSnake(options.ghost.snake, options.ghost.prevSnake, options.ghost.dir, alpha || 0, m, true);

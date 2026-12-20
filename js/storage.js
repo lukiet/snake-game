@@ -50,7 +50,7 @@
   function defaults() {
     return {
       version: 1,
-      settings: { theme: 'grove', sound: true, touch: 'swipe', view: '2d', reducedMotion: 'auto' },
+      settings: { theme: 'grove', sound: true, touch: 'swipe', view: '2d', reducedMotion: 'auto', speed: 'normal' },
       best: { classic: 0, wrap: 0, daily: 0, levels: 0, cube: 0 },
       top10: { classic: [], wrap: [], daily: [], levels: [], cube: [] },
       levels: { unlocked: 1, best: {} },

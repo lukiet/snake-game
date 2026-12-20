@@ -11,6 +11,9 @@
 
   let settings = Storage.getSettings();
   let selectedMode = 'classic';
+  const Levels = window.SnakeLevels;
+  let selectedSpeed = (Engine.CONFIG.speeds[settings.speed] ? settings.speed : 'normal');
+  let selectedStage = Math.max(1, Storage.getLevels().unlocked);
   let screen = 'title'; // 'title' | 'countdown' | 'playing' | 'paused' | 'dying' | 'over'
   let game = null;
   let paused = false;
@@ -26,6 +29,9 @@
   let replayEndTimer = null;
   let returnTo = 'title';    // where board/replay screens go back to
   let lastSummary = null;
+  let demo = null;           // attract-mode game played by SnakeBot behind the title screen
+  let demoAcc = 0;
+  let demoRestartAt = 0;
   let lastResult = null;
 
   const osReducedMotion = window.matchMedia
@@ -90,37 +96,58 @@
     ui.updateViewButton(view);
   }
 
-  function setView(next, persist) {
-    if (next === view) return;
+  function setView(next, persist, done) {
+    const finish = function (ok) { if (done) done(ok); };
     if (persist) settings = Storage.setSettings({ view: next });
-    if (next === '2d') { useRenderer('2d'); return; }
+    if (next === view) { finish(true); return; }
+    if (next === '2d') { useRenderer('2d'); finish(true); return; }
     ui.updateViewButton('loading');
     loadThree(function (ok) {
       if (ok && window.SnakeRender3D && window.SnakeRender3D.isSupported()) {
         useRenderer('3d');
+        finish(true);
       } else {
         ui.updateViewButton('2d');
         ui.toast('3D is not available on this device');
         if (persist) settings = Storage.setSettings({ view: '2d' });
+        finish(false);
       }
     });
   }
 
   function toggleView() {
+    if (game && game.mode === 'cube') {
+      ui.toast('Cube mode is 3D only');
+      return;
+    }
     setView(view === '3d' ? '2d' : '3d', true);
+  }
+
+  // Cube mode needs the 3D view; other modes use the player's saved view.
+  function viewForMode(mode, done) {
+    const wanted = mode === 'cube' ? '3d' : (settings.view === '3d' ? '3d' : '2d');
+    setView(wanted, false, done);
   }
   const audio = Audio.create();
   audio.setEnabled(settings.sound !== false);
 
   function getBest(mode) {
-    return Storage.getBest(mode || selectedMode);
+    const m = mode || selectedMode;
+    if (m === 'levels') {
+      return Storage.getLevels().best[String(selectedStage)] || 0;
+    }
+    return Storage.getBest(m);
   }
 
   function newGameForMode(mode) {
     if (mode === 'daily') {
       return Engine.createGame({ mode: 'daily', date: Engine.today() });
     }
-    return Engine.createGame({ mode: mode, seed: Engine.randomSeed() });
+    const opts = { mode: mode, seed: Engine.randomSeed(), speed: selectedSpeed };
+    if (mode === 'levels') {
+      opts.stage = selectedStage;
+    }
+    return Engine.createGame(opts);
   }
 
   function clearCountdown() {
@@ -139,6 +166,7 @@
 
   function startCountdown(onDone) {
     clearCountdown();
+    demo = null;
     screen = 'countdown';
     countdownSteps = 3;
     ui.showCountdown(countdownSteps);
@@ -161,6 +189,7 @@
     clearCountdown();
     clearDeathTimer();
     stopReplay();
+    demo = null;
     game = newGameForMode(selectedMode);
     paused = false;
     acc = 0;
@@ -223,18 +252,66 @@
     acc = 0;
     game = newGameForMode(selectedMode);
     screen = 'title';
+    demo = makeDemo();
     ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
     ui.showTitle(getTitleInfo());
     renderer.render(game, game.prevSnake, 0);
   }
 
   function getTitleInfo() {
+    const prog = Storage.getLevels();
     return {
       mode: selectedMode,
+      speed: selectedSpeed,
+      stage: selectedStage,
+      stages: Levels.LEVELS.map(function (lv, i) {
+        return { stage: i + 1, name: lv.name, goal: lv.goal, unlocked: i + 1 <= prog.unlocked, best: prog.best[String(i + 1)] || 0 };
+      }),
       themeId: settings.theme,
       best: getBest(selectedMode),
       daily: Storage.getDaily(Engine.today())
     };
+  }
+
+  function makeDemo() {
+    if (isReducedMotion() || !window.SnakeBot) {
+      return null;
+    }
+    // never preview the real Daily board: use classic rules with a random seed
+    const mode = selectedMode === 'daily' ? 'classic' : selectedMode;
+    const opts = { mode: mode, seed: Engine.randomSeed(), speed: 'normal' };
+    if (mode === 'levels') opts.stage = selectedStage;
+    const d = Engine.createGame(opts);
+    Engine.start(d);
+    demoAcc = 0;
+    demoRestartAt = 0;
+    return d;
+  }
+
+  function stepDemo(dt, now) {
+    if (!demo) return;
+    if (demo.status !== 'playing') {
+      if (!demoRestartAt) demoRestartAt = now + 1200;
+      if (now >= demoRestartAt) demo = makeDemo();
+      return;
+    }
+    demoAcc += dt;
+    const ms = Engine.tickMs(demo);
+    while (demoAcc >= ms && demo.status === 'playing') {
+      demoAcc -= ms;
+      const turn = window.SnakeBot.choose(demo);
+      if (turn) Engine.queueTurn(demo, turn);
+      const evs = Engine.step(demo);
+      for (let i = 0; i < evs.length; i += 1) renderer.onEvent(evs[i]);
+    }
+  }
+
+  function refreshTitlePreview() {
+    demo = makeDemo();
+    game = newGameForMode(selectedMode);
+    ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
+    ui.updateTitle(getTitleInfo());
+    renderer.render(game, game.prevSnake, 0);
   }
 
   function applyTheme(themeId, persist, deferBg) {
@@ -272,6 +349,7 @@
     const effective = isReducedMotion();
     renderer.setReducedMotion(effective);
     ui.updateMotionButton(effective);
+    if (screen === 'title') demo = makeDemo();
   }
 
   function handleRunFinished(delayMs) {
@@ -281,6 +359,10 @@
     summary.deathCause = finishedGame.deathCause;
     const result = Storage.recordRun(summary);
     result.shareText = summary.mode === 'daily' ? Storage.dailyShareText(summary.date) : '';
+    result.hasNextStage = summary.mode === 'levels' && summary.won && summary.stage < Levels.count;
+    if (summary.mode === 'levels') {
+      result.best = Storage.getLevels().best[String(summary.stage)] || summary.score;
+    }
     if (result.shareText && /^https?:$/.test(window.location.protocol)) {
       result.shareText += '\n' + window.location.origin + window.location.pathname.replace(/index\.html$/, '');
     }
@@ -407,6 +489,16 @@
       return;
     }
 
+    if (screen === 'title' && demo) {
+      stepDemo(dt, now);
+      if (demo) {
+        const dAlpha = demo.status === 'playing' ? Math.min(demoAcc / Engine.tickMs(demo), 1) : 0;
+        renderer.render(demo, demo.prevSnake, dAlpha);
+        rafId = window.requestAnimationFrame(frame);
+        return;
+      }
+    }
+
     const alpha = game && game.status === 'playing' && !paused
       ? Math.min(acc / Engine.tickMs(game), 1)
       : 0;
@@ -418,6 +510,10 @@
   // ---------- G3: replays, leaderboard, initials, share ----------
   function startReplay(run, from) {
     if (!run) {
+      return;
+    }
+    if (run.mode === 'cube' && view !== '3d') {
+      setView('3d', false, function (ok) { if (ok) startReplay(run, from); });
       return;
     }
     clearCountdown();
@@ -474,7 +570,8 @@
       returnTo = screen;
     }
     screen = 'board';
-    ui.showBoard(boardData(mode || (game ? game.mode : selectedMode)));
+    const fallback = game && game.mode !== 'levels' ? game.mode : 'classic';
+    ui.showBoard(boardData(mode || fallback));
   }
 
   function closeBoard() {
@@ -551,6 +648,22 @@
     onToggleView: function () {
       toggleView();
     },
+    onSelectSpeed: function (speed) {
+      if (!Engine.CONFIG.speeds[speed]) return;
+      selectedSpeed = speed;
+      settings = Storage.setSettings({ speed: speed });
+      refreshTitlePreview();
+    },
+    onSelectStage: function (stage) {
+      if (stage < 1 || stage > Storage.getLevels().unlocked) return;
+      selectedStage = stage;
+      refreshTitlePreview();
+    },
+    onNextStage: function () {
+      audio.unlock();
+      if (selectedStage < Levels.count) selectedStage += 1;
+      beginNewRun();
+    },
     onOpenBoard: function () {
       openBoard();
     },
@@ -595,14 +708,17 @@
       applyTheme(themeId, true, false);
     },
     onSelectMode: function (mode) {
-      if (mode !== 'classic' && mode !== 'wrap' && mode !== 'daily') {
+      if (Engine.MODES.indexOf(mode) === -1) {
         return;
       }
+      const previous = selectedMode;
       selectedMode = mode;
-      game = newGameForMode(selectedMode);
-      ui.updateHud(game, getBest(selectedMode), comboWindowTicks());
-      ui.updateTitle(getTitleInfo());
-      renderer.render(game, game.prevSnake, 0);
+      viewForMode(mode, function (ok) {
+        if (!ok && mode === 'cube') {
+          selectedMode = previous;
+        }
+        refreshTitlePreview();
+      });
     }
   });
 
@@ -704,6 +820,7 @@
     input.setSwipeEnabled(touchMode === 'swipe');
     ui.updateTouchButtons(touchMode);
     ui.updateMotionButton(isReducedMotion());
+    demo = makeDemo();
     ui.showTitle(getTitleInfo());
 
     input.attach(stage);
@@ -712,6 +829,7 @@
         const effective = isReducedMotion();
         renderer.setReducedMotion(effective);
         ui.updateMotionButton(effective);
+        if (screen === 'title') demo = makeDemo();
       });
     }
     window.addEventListener('resize', handleResize);

@@ -135,6 +135,12 @@
       }
       on('btn-open-board', 'onOpenBoard');
       on('btn-view', 'onToggleView');
+      on('btn-over-next', 'onNextStage');
+      Array.prototype.slice.call(document.querySelectorAll('[data-speed]')).forEach(function (btn) {
+        btn.addEventListener('click', function () {
+          if (cb.onSelectSpeed) cb.onSelectSpeed(btn.getAttribute('data-speed'));
+        });
+      });
       on('btn-board-back', 'onBoardBack');
       on('btn-share', 'onShare');
       on('btn-over-replay', 'onReplay');
@@ -211,6 +217,27 @@
           els.titleDailyInfo.hidden = true;
         }
       }
+      const MODE_NOTES = {
+        classic: 'Walls are deadly. Eat, combo, survive.',
+        wrap: 'No walls: leave one side, come back on the other.',
+        levels: 'Reach the apple goal on each map to unlock the next.',
+        cube: 'The snake crawls around a cube (3D). ← → turn left / right.',
+        daily: 'Same board for everyone today. Rush speed: faster with every apple.'
+      };
+      const note = el('mode-note');
+      if (note) note.textContent = MODE_NOTES[info.mode] || '';
+      const speedGroup = el('speed-group');
+      if (speedGroup) speedGroup.hidden = info.mode === 'daily';
+      Array.prototype.slice.call(document.querySelectorAll('[data-speed]')).forEach(function (btn) {
+        const active = btn.getAttribute('data-speed') === info.speed;
+        btn.classList.toggle('is-active', active);
+        btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+      });
+      const stageGroup = el('stage-group');
+      if (stageGroup) {
+        stageGroup.hidden = info.mode !== 'levels';
+        if (info.mode === 'levels' && info.stages) renderStages(info);
+      }
       const watch = el('btn-watch-daily');
       if (watch) {
         watch.hidden = !(info.mode === 'daily' && info.daily && info.daily.bestRun);
@@ -244,8 +271,13 @@
         els.screenOver.hidden = false;
       }
       const won = Boolean(summary && summary.won);
+      const levelWin = won && summary.mode === 'levels';
       if (els.overTitle) {
-        els.overTitle.textContent = won ? 'Board Cleared!' : 'Game Over';
+        els.overTitle.textContent = levelWin ? 'Level ' + summary.stage + ' complete!' : (won ? 'Board Cleared!' : 'Game Over');
+      }
+      const next = el('btn-over-next');
+      if (next) {
+        next.hidden = !(levelWin && result && result.hasNextStage);
       }
       if (els.overBadge) {
         const isNewBest = Boolean(result && result.newBest && summary && summary.score > 0);
@@ -253,8 +285,12 @@
         els.overBadge.textContent = isNewBest ? 'NEW BEST!' : '';
       }
       if (els.overCause) {
-        if (won) {
+        if (levelWin) {
+          els.overCause.textContent = result && result.hasNextStage ? 'Next level unlocked.' : 'You finished every level!';
+        } else if (won) {
           els.overCause.textContent = 'Every tile filled. Incredible!';
+        } else if (summary && summary.deathCause === 'obstacle') {
+          els.overCause.textContent = 'Hit an obstacle';
         } else if (summary && summary.deathCause === 'wall') {
           els.overCause.textContent = 'Hit the wall';
         } else if (summary && summary.deathCause === 'self') {
@@ -303,6 +339,32 @@
     }
 
     let lastInitials = '';
+
+    function renderStages(info) {
+      const grid = el('stage-grid');
+      grid.textContent = '';
+      info.stages.forEach(function (st) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'stage-btn' + (st.stage === info.stage ? ' is-active' : '');
+        b.disabled = !st.unlocked;
+        b.setAttribute('aria-pressed', st.stage === info.stage ? 'true' : 'false');
+        b.setAttribute('aria-label', 'Level ' + st.stage + ': ' + st.name + (st.unlocked ? '' : ' (locked)'));
+        const num = document.createElement('strong');
+        num.textContent = st.unlocked ? String(st.stage) : '🔒';
+        const name = document.createElement('span');
+        name.textContent = st.name;
+        const best = document.createElement('small');
+        best.textContent = st.best ? formatNumber(st.best) : (st.unlocked ? 'goal ' + st.goal : '');
+        b.appendChild(num);
+        b.appendChild(name);
+        b.appendChild(best);
+        b.addEventListener('click', function () {
+          if (cb.onSelectStage) cb.onSelectStage(st.stage);
+        });
+        grid.appendChild(b);
+      });
+    }
 
     function achItem(a, isNew) {
       const li = document.createElement('li');
@@ -353,7 +415,7 @@
         ini.textContent = row.initials;
         const meta = document.createElement('span');
         meta.className = 'meta';
-        meta.textContent = '🍎' + row.apples + ' · Lv ' + row.level + ' · ' + row.date;
+        meta.textContent = '🍎' + row.apples + ' · Lv ' + row.level + (row.speed ? ' · ' + row.speed : '') + ' · ' + row.date;
         const score = document.createElement('span');
         score.className = 'score';
         score.textContent = formatNumber(row.score);
@@ -464,11 +526,13 @@
       if (els.hudScore) els.hudScore.textContent = formatNumber(state.score);
       if (els.hudBest) els.hudBest.textContent = formatNumber(Math.max(best || 0, state.score || 0));
       if (els.hudLevel) els.hudLevel.textContent = String(state.level || 1);
-      if (els.hudApples) els.hudApples.textContent = formatNumber(state.apples);
+      if (els.hudApples) {
+        els.hudApples.textContent = state.goal ? state.apples + '/' + state.goal : formatNumber(state.apples);
+      }
       if (els.hudMode) {
-        els.hudMode.textContent = state.mode === 'daily'
-          ? 'Daily'
-          : (state.mode === 'wrap' ? 'Wrap' : 'Classic');
+        const labels = { classic: 'Classic', wrap: 'Wrap', daily: 'Daily', cube: 'Cube', levels: 'Level ' + state.stage };
+        const speedLabel = state.speed && state.mode !== 'daily' ? ' · ' + state.speed : '';
+        els.hudMode.textContent = (labels[state.mode] || state.mode) + speedLabel;
       }
       if (els.comboWrap && els.hudCombo && els.comboFill) {
         const combo = state.combo || 1;
