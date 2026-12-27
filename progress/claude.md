@@ -13,9 +13,9 @@
   - Replaced the Sapphire background photo (a real building) with a generated night-sky image.
   - Housekeeping: worktrees and branches removed; AGENTS.md rewritten for one agent on `main`; ENGINE-API.md and README updated; browser smoke test in CI.
 
+- 2026-12-27: world leaderboard live (Upstash Redis connected) and Vercel Web Analytics enabled.
+
 ## Next (needs the user)
-- Vercel → Storage → add **Upstash for Redis**, connect it to the project, redeploy. Then the 🌍 World tab appears.
-- Vercel → Analytics → enable Web Analytics.
 - Vercel → Domains: add `snake-game-gzzh.vercel.app` back as a redirect to `snake.biasharasoftwares.com` if old links matter.
 - Link the game from biasharasoftwares.com; submit the sitemap in Google Search Console.
 - Check the rights for `images/tree.webp` and `images/bg1.webp`, or replace them with generated images like the Sapphire one.
